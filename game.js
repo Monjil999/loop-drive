@@ -290,7 +290,7 @@
       if (side < L.reach * (assist === 'semi' ? .45 : 1) && ((must && gap < .3 && gap > -.8) || (gap < .035 && gap > (assist === 'semi' ? -.3 : power(bestSwing()) > 1.5 ? -.8 : -.45) && !(rising && gap > -.32)) || (gap < reach && gap > 0 && pw > 1.8 && peak))) { R.serve = false; me.off = side; st.pad = V(B.p.x, B.p.y, B.p.z + .03); me.base = add(me.base, V((B.p.x - pad.x) * .8, (B.p.y - pad.y) * .8, G.control !== 'touch' ? 0 : B.p.z + .03 - pad.z)); myHit(false); drawScoreSoon(); }
     }
     // a swing that arrives a moment after the ball has touched the blade still counts
-    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = assist === 'semi' ? .07 : G.mir ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
+    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = assist === 'semi' ? .07 : G.mir || G.onTV ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
       if (G.t - me.late.t > win) me.late = null; else if (pw > 2.4 && pw > me.late.pw * 1.5 && pw < me.lastP) myHit(false, me.late); }
     me.lastP = power(hand.v);
   }
@@ -301,8 +301,8 @@
   function startMatch() { G.practice = !!G.want; $('again').hidden = false; layout(); G.score = [0, 0]; G.first = G.server = VS.on && !VS.host ? 1 : 0; R.over = false; G.mode = 'play'; st.menu = false; G.hold = G.t + .4; show(''); if (G.control === 'motion') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} $('re').hidden = G.control !== 'motion'; wp.hidden = G.control !== 'touch'; $('tvw').hidden = !!(SEAT || G.tv); $('lvl').textContent = { easy: 'Easy', club: 'Club', pro: 'Pro' }[level] + { full: '', semi: ' · Semi assist', none: ' · No assist' }[assist]; newPoint(); }
   function finish() { R.over = false; R.phase = 'idle'; G.mode = 'over'; const w = G.score[0] > G.score[1]; $('ot').textContent = w ? 'You win' : OPP() + (VS.on && !SEAT ? ' wins' : ' wins'); $('os').textContent = `${G.score[0]}–${G.score[1]}`; $('ob').textContent = `Longest rally so far: ${best} shots`; if (w) cheer(1); show('over'); }
   function menu() { if (SITE && room && G.guest) { G.guest = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} } if (G.tvv) tvView(false); G.two = false; clearInterval(waitTimer); VS.stop(); if (G.friend && room) room.presence({ role: 'idle', with: null, g: null }).catch(() => {}); G.friend = false; G.asPad = false; G.mode = 'menu'; st.menu = true; R.phase = 'idle'; R.over = false; B.show = false; show('menu'); pickLevel(level); }
-  function pickLevel(l) { level = l; save(); for (const b of document.querySelectorAll('#levels button')) b.setAttribute('aria-pressed', b.dataset.l === l); $('ld').textContent = { easy: 'Slow balls, light spin.', club: 'Faster, with real spin.', pro: 'Full speed and heavy spin.' }[l]; pickAssist(assist); }
-  function pickAssist(a) { assist = a; save(); for (const b of document.querySelectorAll('#assist button')) b.setAttribute('aria-pressed', b.dataset.a === a); $('ad').textContent = { full: 'The paddle finds the ball. You time the swing.', semi: 'It gets you part of the way. Bad angles and timing miss.', none: 'You reach, aim and time everything. Very hard.' }[a]; }
+  function pickLevel(l) { level = l; save(); for (const b of document.querySelectorAll('button[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l); $('ld').textContent = { easy: 'Slow balls, light spin.', club: 'Faster, with real spin.', pro: 'Full speed and heavy spin.' }[l]; pickAssist(assist); }
+  function pickAssist(a) { assist = a; save(); for (const b of document.querySelectorAll('button[data-a]')) b.setAttribute('aria-pressed', b.dataset.a === a); $('ad').textContent = { full: 'The paddle finds the ball. You time the swing.', semi: 'It gets you part of the way. Bad angles and timing miss.', none: 'You reach, aim and time everything. Very hard.' }[a]; }
 
   let perms = null, pstate = null, ready = Promise.resolve();
   if (window.claude && claude.use) ready = claude.use('permissions').then(async p => { perms = p; if (p) { try { pstate = await p.state('motion'); } catch (e) {} } }).catch(() => {});
@@ -482,8 +482,18 @@
   }
   /* this page as the big screen */
   function beScreen(code) {
-    if (!code) { needRoom(); code = G.code; const u = url('on'), c = qrcode(0, 'M'); c.addData(u); c.make(); $('swq').innerHTML = c.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); $('swq').hidden = false; $('swu').textContent = u.replace(/^https?:\/\//, ''); $('swh').textContent = 'Scan to play'; $('swp').textContent = 'Point your iPhone’s camera at the code. For two players, scan it with both phones.'; }
-    enter(code); G.view = { nm: ['You', 'Kai'], vs: false }; document.body.classList.add('screen'); G.mode = 'view'; show('swatch'); G.two = true; layout(); room.presence({ role: 'screen' }); addEventListener('pointerdown', () => audio(), { once: true });
+    if (!code) { needRoom(); code = G.code; const u = url('on'), c = qrcode(0, 'M'); c.addData(u); c.make(); $('swq').innerHTML = c.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); $('swq').hidden = false; $('swu').textContent = u.replace(/^https?:\/\//, ''); $('swh').textContent = 'Scan to play'; $('swp').textContent = 'One player: scan with your phone. Two players: scan with both.'; }
+    enter(code); G.view = { nm: ['You', 'Kai'], vs: false }; document.body.classList.add('screen'); G.mode = 'view'; show('swatch'); G.two = true; layout(); room.presence({ role: 'screen' }); fsButton(); awake(); addEventListener('pointerdown', () => audio(), { once: true });
+  }
+  // A laptop, tablet or TV that opens the plain link is asked straight away whether it is the big screen
+  const isBig = () => /Tizen|Web0S|WebOS|SMART-?TV|SmartTV|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android TV|CrKey|NetCast|VIDAA|Roku/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) >= 700;
+  const FS = document.documentElement, canFs = () => !!(FS.requestFullscreen || FS.webkitRequestFullscreen), inFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement), goFs = () => { try { const p = (FS.requestFullscreen || FS.webkitRequestFullscreen).call(FS); if (p && p.catch) p.catch(() => {}); } catch (e) {} };
+  function fsButton() { $('fs').hidden = !G.view || !canFs() || inFs(); }
+  function awake() { try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} }
+  if (SITE) {
+    $('bgo').onclick = () => { audio(); if (canFs()) goFs(); try { history.replaceState(null, '', '?tv=1'); } catch (e) {} beScreen(''); }; $('bhere').onclick = menu; $('fs').onclick = () => { audio(); goFs(); };
+    for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { fsButton(); setTimeout(layout, 60); }); addEventListener('keydown', e => { if (G.view && /^f$/i.test(e.key) && canFs() && !inFs()) goFs(); });
+    let still = 0; addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(still); still = setTimeout(() => document.body.classList.add('idle'), 2500); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && G.view) awake(); });
   }
   let vs_ = null, vAt = 0, vMsg = 0, vBn = 0;
   function viewTick(dt) {
@@ -505,8 +515,8 @@
   function halves() { const host = G.view ? true : VS.host, s = R.phase === 'serve' ? (host ? G.server : 1 - G.server) : -1; $('h1').textContent = 'Player 1' + (s === 0 ? ': your serve' : ''); $('h2').textContent = 'Player 2' + (s === 1 ? ': your serve' : ''); }
   if (SITE) {
     $('fr').querySelector('p').textContent = 'Send this link to anyone. They open it, tap Join, and you’re playing. No account or app needed.'; $('mtv').textContent = 'Use another screen'; $('mtv').onclick = () => { needRoom(); invite('sc', 'screen', 'Open this on the TV screen'); if (room) room.presence({ role: 'solo' }); show('scr2'); };
-    $('scb').onclick = menu; const pick = two => { G.friend = two; G.want = false; $('ont').hidden = $('onh').hidden = true; $('onc').hidden = false; }; $('on1').onclick = () => pick(false); $('on2').onclick = () => pick(true);
-    $('onm').onclick = () => startMotion($('onm')); $('onf').onclick = startTouch; $('tvu').textContent = (location.host + location.pathname).replace(/index\.html$/, '') + 'tv'; 
+    $('scb').onclick = menu; const pick = two => { $('onk').hidden = two;  G.friend = two; G.want = false; $('ont').hidden = $('onh').hidden = true; $('onc').hidden = false; }; $('on1').onclick = () => pick(false); $('on2').onclick = () => pick(true);
+    $('onm').onclick = () => startMotion($('onm')); $('onf').onclick = startTouch; $('tvu').textContent = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''); 
   }
   $('friend').onclick = () => { if (!SITE) { show('fr'); return; } needRoom(); $('inv').hidden = false; invite('in', 'play', 'Play table tennis with me'); room.presence({ role: 'host' }); show('fr'); }; $('frm').onclick = () => { G.friend = true; G.want = false; startMotion($('frm')); }; $('frt').onclick = () => { G.friend = true; startTouch(); }; $('frb').onclick = $('fwb').onclick = () => { if (room) room.presence({ role: 'idle', with: null, g: null }).catch(() => {}); menu(); };
   $('fws').onclick = () => $('ins').onclick();
@@ -522,7 +532,7 @@
   $('again').onclick = () => { if (!SEAT) audio(); if (VS.on) { if (G.mode === 'over') { VS.send({ k: 'again' }); VS.round(); } } else startMatch(); }; $('om').onclick = $('pm').onclick = menu;
   $('pause').onclick = () => { if (G.mode === 'play') { G.mode = 'pause'; show('paused'); VS.send({ k: 'pz' }); } }; $('resume').onclick = () => { if (!SEAT) audio(); VS.send({ k: 'rs' }); G.mode = 'play'; G.hold = G.t + .3; show(''); };
   $('re').onclick = $('pr').onclick = () => { if (G.control === 'motion') { if (G.mode === 'play') VS.send({ k: 'pz' }); G.mode = 'calib2'; G.cal = 0; show('calib'); } }; 
-  for (const b of document.querySelectorAll('#levels button')) b.onclick = () => pickLevel(b.dataset.l); for (const b of document.querySelectorAll('#assist button')) b.onclick = () => pickAssist(b.dataset.a);
+  for (const b of document.querySelectorAll('button[data-l]')) b.onclick = () => pickLevel(b.dataset.l); for (const b of document.querySelectorAll('button[data-a]')) b.onclick = () => pickAssist(b.dataset.a);
   $('link').textContent = LINK.replace('https://', ''); $('link').href = LINK;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(LINK); $('copy').textContent = 'Link copied'; } catch (e) { $('copy').textContent = 'Press and hold the link'; } };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') $('pause').click(); });
@@ -554,6 +564,6 @@
     if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .0225 && !G.capped) { if (S.slower()) { slow = .016; frames = -10; } else if (frames > 200) { G.capped = true; if (slow > .0315 && slow < .0355) S.best(); } } } }
   Object.assign(G, { layout, tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l, setAssist: a => assist = a, isBare: bare });
 
-  async function boot() { await People.load(); S.init(cv); pickTone(tone); $('load').remove(); if (SEAT) { drawScore(); seatUp(); requestAnimationFrame(loop); return; } const ask = new URLSearchParams(location.search), pc = ask.get('play'), sc = ask.get('screen'), ok = c => /^[a-z0-9]{4,12}$/.test(c || ''); drawScore(); menu(); layout(); requestAnimationFrame(loop); const on = ask.get('on'); if (SITE && ask.has('tv')) beScreen(''); else if (SITE && ok(on)) { enter(on); room.presence({ role: 'solo' }); G.onTV = true; show('on'); } else if (SITE && ok(sc)) beScreen(sc); else if (SITE && ok(pc)) { G.guest = true; enter(pc); room.presence({ role: 'guest' }); $('inv').hidden = true; $('frh').textContent = 'You’re invited'; $('fr').querySelector('p').textContent = 'Someone wants to play table tennis with you. Pick how you’ll swing and the match starts.'; show('fr'); } }
+  async function boot() { await People.load(); S.init(cv); pickTone(tone); $('load').remove(); if (SEAT) { drawScore(); seatUp(); requestAnimationFrame(loop); return; } const ask = new URLSearchParams(location.search), pc = ask.get('play'), sc = ask.get('screen'), ok = c => /^[a-z0-9]{4,12}$/.test(c || ''); drawScore(); menu(); layout(); requestAnimationFrame(loop); const on = ask.get('on'); if (SITE && ask.has('tv')) beScreen(''); else if (SITE && ok(on)) { enter(on); room.presence({ role: 'solo' }); G.onTV = true; show('on'); } else if (SITE && ok(sc)) beScreen(sc); else if (SITE && ok(pc)) { G.guest = true; enter(pc); room.presence({ role: 'guest' }); $('inv').hidden = true; $('frh').textContent = 'You’re invited'; $('fr').querySelector('p').textContent = 'Someone wants to play table tennis with you. Pick how you’ll swing and the match starts.'; show('fr'); } else if (SITE && isBig()) { show('bigs'); $('bgo').focus(); } }
   try { const f = document.fonts ? Promise.race([document.fonts.load('800 60px "Saira Condensed"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(); f.catch(() => {}).then(() => { boot().catch(e => { $('oops').hidden = false; console.error(e); }); }); } catch (e) { boot(); }
 }
