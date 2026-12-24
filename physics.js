@@ -177,6 +177,16 @@
     return { v, w, raw, why, lob: lift > .3 };
   }
 
-  const api = { T, V, add, mul, dot, cross, len, norm, lerp, clamp, air, contact, step, copy, solve, solveServe, predict, strike };
+  // No help at all: the ball leaves the rubber exactly as the blade's angle, speed and brush send it. o.off 0..1: distance from the middle.
+  function rebound(ball, n, S, off = 0) {
+    const hit = Math.max(0, -dot(add(ball.v, S, -1), n)), dead = 1 - .35 * off * off, c = contact(ball.v, ball.w, n, S, clamp(.86 - .009 * hit, .66, .86) * dead, 1.15, .42);
+    let w = c.w; const l = len(w); if (l > 640) w = mul(w, 640 / l);
+    const b = copy({ p: ball.p, v: c.v, w }), dir = -Math.sign(ball.p.z); let end = 'long';
+    for (let i = 0; i < 1400; i++) { const e = step(b, 1 / 480); if (e === 'table') { end = b.p.z * dir > 0 ? '' : 'own'; break; } if (e === 'net') { end = 'net'; break; } if (e === 'floor' || e === 'side') break; }
+    const why = off > .8 ? 'Off the edge of the paddle' : end === 'long' ? (Math.abs(b.p.x) > T.hw && Math.abs(b.p.z) < T.hl ? 'Wide: face the blade at the table' : 'Long: tilt the blade down or swing softer') : end === 'net' ? 'Into the net: open the blade or lift more' : end === 'own' ? 'Blade tilted down too far' : '';
+    return { v: c.v, w, raw: c.v, why, lob: false };
+  }
+
+  const api = { T, V, add, mul, dot, cross, len, norm, lerp, clamp, air, contact, step, copy, solve, solveServe, predict, strike, rebound };
   if (typeof module !== 'undefined') module.exports = api; else root.P = api;
 })(this);

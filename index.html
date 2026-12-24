@@ -21,14 +21,15 @@ h1,h2{font-family:var(--num);font-weight:800;line-height:.88}h1{font-size:clamp(
 </style></head><body>
 <canvas id="c" aria-label="Table tennis match"></canvas>
 <style>
-#levels{display:flex;gap:6px;background:rgba(255,255,255,.12);border-radius:10px;padding:5px;margin-top:14px}#levels button{flex:1;min-height:46px;background:none;border-radius:6px}#levels [aria-pressed=true]{background:#fff;color:var(--deep)}#ld{margin:8px auto 14px!important}
+#levels,#assist{display:flex;gap:6px;background:rgba(255,255,255,.12);border-radius:10px;padding:5px;margin-top:6px}#levels button,#assist button{flex:1;min-height:44px;background:none;border-radius:6px}#levels [aria-pressed=true],#assist [aria-pressed=true]{background:#fff;color:var(--deep)}#ld,#ad{margin:6px auto 4px!important}#ad{margin-bottom:12px!important}#mir h3,#turn h3{margin-top:18px}
 #tones{display:flex;align-items:center;gap:10px;margin-top:14px}#tones button{flex:none;width:44px;min-height:44px;border-radius:50%;padding:0;border:3px solid transparent;background-clip:padding-box}#tones button[aria-pressed=true]{border-color:#fff}.lab{font:600 17px/1 var(--num);opacity:.85;margin-top:14px}
 </style>
 <section class="scr" id="menu">
 <h1>Loop <br>Drive</h1>
-<p>Swing slow and the ball floats. Swing hard and it flies. Brush up for topspin, chop down for backspin, cut across for sidespin.</p>
-<div id="levels" role="group" aria-label="Difficulty"><button data-l="easy">Easy</button><button data-l="club">Club</button><button data-l="pro">Pro</button></div>
+<div class="lab">Kai’s level</div><div id="levels" role="group" aria-label="Difficulty"><button data-l="easy">Easy</button><button data-l="club">Club</button><button data-l="pro">Pro</button></div>
 <p id="ld"></p>
+<div class="lab">Your assist</div><div id="assist" role="group" aria-label="Your assist"><button data-a="full">Full</button><button data-a="semi">Semi</button><button data-a="none">None</button></div>
+<p id="ad"></p>
 <button class="main" id="go">Play with phone motion</button>
 <div class="row"><button id="touch">Play by touch</button><button id="friend">Two players</button><button id="tvb">On a TV</button></div>
 <div class="row"><button id="prac">Practice: touch</button><button id="pracm">Practice: motion</button></div>
@@ -43,12 +44,12 @@ h1,h2{font-family:var(--num);font-weight:800;line-height:.88}h1{font-size:clamp(
 <button id="ctouch">Play by touch instead</button>
 </section>
 <style>#tv ol,#mir ol{margin:12px auto 18px;padding-left:22px}#tv li,#mir li{margin:7px 0}#tvs:empty{display:none}#pad{justify-content:center;text-align:center;background:var(--blue)}#pscore{font:800 clamp(80px,26vw,150px)/1 var(--num)}#pcue{font:700 34px/1.1 var(--num);margin:14px auto 40px}#tvwait{justify-content:center;text-align:center;background:rgba(8,20,44,.6)}#tvwait p{font-size:clamp(17px,1.7vw,26px)}</style>
-<section class="scr" id="mir" hidden><h2>Play on a TV</h2><p><b>Best:</b> on the TV’s browser, a laptop or an iPad, open <b id="tvu"></b> and scan the code it shows. Fills the TV, phone held any way.</p><p><b>Or mirror your iPhone:</b> swipe down from the top right, tap Screen Mirroring, pick your TV, then tap the button.</p><button class="main" id="mgo">Start in TV view</button><div class="row"><button id="mb2">Back</button><button id="mtv">Use another screen</button></div></section>
+<section class="scr" id="mir" hidden><h2>Play on a TV</h2><h3>Never rotates</h3><p>Show the game from a laptop, an iPad or the TV’s own browser. Your iPhone is only the paddle, so you can turn it any way.</p><p>Mirror that screen to the TV, or plug it in. It can open <b id="tvu"></b>, or send it the link.</p><button class="main" id="mtv">Use another screen</button><h3>Mirror this iPhone</h3><p>Turn on Screen Mirroring first, then tap below. The game shows you how to stop the screen turning.</p><div class="row"><button id="mgo">Mirror this iPhone</button><button id="mb2">Back</button></div></section>
 <section class="scr" id="tv" hidden><h2>TV with a browser</h2><ol><li>On the TV, open this same link in a web browser. A laptop plugged into the TV works well. Choose “TV: one player” or “TV: two players”.</li><li>On your iPhone, open the link in Safari and choose “This is my paddle”.</li><li>For one player, sign in to the same Claude account on both. For two, the TV splits down the middle and each phone is one paddle.</li></ol><p id="tvs" role="status"></p><button class="main" id="tvpad">This is my paddle</button><div class="row"><button id="tvscreen">TV: one player</button><button id="tvtwo">TV: two players</button></div><div class="row"><button id="tvback">Back</button></div></section>
 <section class="scr" id="fr" hidden><h2 id="frh">Two players</h2><p>Each player opens this game on their own phone, signed in to claude.ai, and taps “Two players”. You both see your own end of the table. Each player keeps their own difficulty, so a beginner can play on Easy against someone on Pro.</p><div id="inv" hidden><div class="qr" id="inq"></div><a class="lk" id="inu" href="#"></a><button class="main" id="ins">Send the link</button></div><div class="row"><button id="frt">Join by touch</button><button id="frm">Join with motion</button></div><div class="row"><button id="frb">Back</button></div></section>
 <section class="scr" id="fwait" hidden><h2>Waiting</h2><p id="fw" role="status"></p><button class="main" id="fws" hidden>Send the link again</button><div class="row"><button id="fwb">Cancel</button></div></section>
 <style>#turn{background:rgba(8,20,44,.93);justify-content:safe center}#turn ol{margin:8px auto 14px;padding-left:22px}#turn li{margin:5px 0}#turn h3{font:700 23px/1.1 var(--num);margin-top:14px}#on h2{margin-bottom:8px}#swatch{text-align:center;justify-content:center;background:rgba(8,20,44,.78)}#swq{width:min(46vh,420px)!important}#sws{font-weight:700}</style>
-<section class="scr" id="turn" hidden><h2>Fill the TV</h2><p>The TV copies your iPhone’s screen shape, so the screen has to be sideways. Do either one and the game carries on by itself.</p><h3>Keep holding it upright</h3><ol><li>Settings, Accessibility, Touch: turn on AssistiveTouch. A floating dot appears. You only do this once.</li><li>Tap the dot, then Device, Rotate Screen, Right.</li></ol><h3>Or turn the phone</h3><p>Portrait Orientation Lock has to be off in Control Center.</p><div class="row"><button id="tskip">Stay in phone view</button></div></section>
+<section class="scr" id="turn" hidden><h2 id="th">Turn the screen sideways</h2><p id="tp">The game starts by itself once the picture is wide. Portrait Orientation Lock has to be off.</p><h3>Stop it turning back</h3><ol><li>Once only: Settings, Accessibility, Guided Access, turn it on.</li><li>With the picture wide, triple-click the side button.</li><li>Tap Options, turn Motion off, tap Done, then Start.</li></ol><p>If your paddle stops moving after that, turn Motion back on and use another screen for the game instead.</p><div class="row"><button id="tskip">Stay in phone view</button></div></section>
 <section class="scr" id="on" hidden><h2>You’re on the TV</h2><p id="onh">Hold the phone however you like and watch the big screen.</p><div id="ont"><button class="main" id="on1">One player</button><div class="row"><button id="on2">Two players</button></div></div><div id="onc" hidden><button class="main" id="onm">Swing the phone</button><div class="row"><button id="onf">Play by touch</button></div></div></section>
 <section class="scr" id="scr2" hidden><h2>Another screen</h2><p>Open this link on anything connected to the TV: its web browser, a laptop, or an iPad you mirror sideways. It shows your match full width, and your phone stays in your hand however you like.</p><div class="qr" id="scq"></div><a class="lk" id="scu" href="#"></a><button class="main" id="scs">Send the link</button><div class="row"><button id="scb">Done</button></div></section>
 <section class="scr" id="swatch" hidden><h2 id="swh">Screen ready</h2><div class="qr" id="swq" hidden></div><p id="swp">Start a match on your phone and it shows up here.</p><p id="swu"></p><p id="sws" role="status"></p></section>
@@ -62,7 +63,7 @@ h1,h2{font-family:var(--num);font-weight:800;line-height:.88}h1{font-size:clamp(
 <button class="main" id="copy">Copy link</button>
 <div class="row"><button id="nt">Play by touch</button><button id="nb">Back</button></div>
 </section>
-<section class="scr" id="paused" hidden><h2>Paused</h2><p>Paddle pointing the wrong way? Re-center it.</p><button class="main" id="resume">Resume</button><div class="row"><button id="pr">Re-center</button><button id="pm">Menu</button></div></section>
+<section class="scr" id="paused" hidden><h2>Paused</h2><p id="ph">Paddle pointing the wrong way? Re-center it.</p><button class="main" id="resume">Resume</button><div class="row"><button id="pr">Re-center</button><button id="pm">Menu</button></div></section>
 <section class="scr" id="over" hidden><h2 id="ot"></h2><h1 id="os"></h1><p id="ob"></p><button class="main" id="again">Play again</button><div class="row"><button id="om">Menu</button></div></section>
 <style>
 #hud{position:fixed;inset:0;z-index:3;pointer-events:none}#hud button{pointer-events:auto;min-height:44px;font-size:18px;padding:0 14px;background:rgba(8,20,44,.72)}
@@ -97,6 +98,6 @@ body.rot{position:fixed;left:0;top:0;transform-origin:0 0;transform:rotate(90deg
 <div id="halves" hidden></div>
 <div id="load">Warming up…</div>
 <div id="oops" hidden>This browser couldn’t start 3D graphics. Try the latest Safari or Chrome.</div>
-<script src="three.min.js?v=8"></script><script src="physics.js?v=8"></script><script src="body-data.js?v=8"></script><script src="people.js?v=8"></script><script src="lens.js?v=8"></script>
-<script src="scene.js?v=8"></script><script src="qrcode.js?v=8"></script><script src="peerjs.min.js?v=8"></script><script src="net.js?v=8"></script><script src="game.js?v=8"></script>
+<script src="three.min.js?v=9"></script><script src="physics.js?v=9"></script><script src="body-data.js?v=9"></script><script src="people.js?v=9"></script><script src="lens.js?v=9"></script>
+<script src="scene.js?v=9"></script><script src="qrcode.js?v=9"></script><script src="peerjs.min.js?v=9"></script><script src="net.js?v=9"></script><script src="game.js?v=9"></script>
 </body></html>

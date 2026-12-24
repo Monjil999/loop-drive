@@ -5,7 +5,7 @@
   const tail = [], headP = [];
   C.load = async function () {
     const img = u => new Promise((ok, no) => new TH.TextureLoader().load(u, ok, undefined, no));
-    const [j, b, t, m] = await Promise.all([fetch('body.json?v=8').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=8'), img('skinb.jpg?v=8')]);
+    const [j, b, t, m] = await Promise.all([fetch('body.json?v=9').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=9'), img('skinb.jpg?v=9')]);
     info = j; bin = b; window.BODY_BIN = null; tex = t; bump = m; tex.colorSpace = TH.SRGBColorSpace; tex.anisotropy = 8;
     info.bones.forEach((b, i) => { ID[b.n] = i; headP[i] = v(...b.h); tail[i] = v(...b.t); });
     for (const k in info.mesh) {
@@ -104,6 +104,7 @@
         s.fragmentShader = 'varying vec3 vH; float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' + s.fragmentShader.replace('#include <map_fragment>', `{ vec3 q = vH * vec3(620., 520., 260.), c = floor(q), f = fract(q) - .5; float l = hs(c), cl = .65 + .35 * sin(vH.x * 210. + sin(vH.z * 90.) * 2.) * sin(vH.z * 130.); if (l * cl < ${(h * .72).toFixed(3)} || dot(f, f) > ${(.30 * (1 - h * .75)).toFixed(3)}) discard; diffuseColor.rgb *= .6 + .8 * hs(c + 7.); }`); };
       m.customProgramCacheKey = () => 'fuzz' + k; out.push([geo.hair, m, false]); } return out;
   }
+  C.leftArm = function (i) { const skin = C.skin(C.TONES[i]), sl = cloth({ color: 0x142c58 }); const flip = m => { m.shadowSide = TH.DoubleSide; return m; }, r = new Rig([[geo.arm, flip(skin)], [geo.sleeve, sl]]); r.skin = skin; C.relax(r, '.R', .25); return r; };
   C.opponent = function (tone) {
     const skin = C.skin(tone), hm = new TH.MeshPhysicalMaterial({ color: 0x1a120d, roughness: .68, map: hairTex(), bumpMap: hairTex(), bumpScale: 3, vertexColors: true, sheen: .25, sheenRoughness: .5, sheenColor: new TH.Color(0x3a2a20), envMapIntensity: .4, side: TH.DoubleSide }); hm.map.colorSpace = TH.SRGBColorSpace;
     const S = shirtMat('#e9edf2', '#17458f', '#e23a2e', 'KAI'), eye = new TH.MeshPhysicalMaterial({ map: eyeTex(), roughness: .12, clearcoat: 1, clearcoatRoughness: .05, vertexColors: true });

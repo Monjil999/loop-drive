@@ -37,9 +37,9 @@
     const fill = new TH.DirectionalLight(0xf2f5ff, .62); fill.position.set(1.4, 3.4, 5); sc.add(fill);
 
     arena(sc); table(sc); ball(sc);
-    S.me = paddle(1.06); S.arm = People.player(People.TONES[1]); sc.add(S.me.g, S.arm.group);
-    { const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new TH.Vector2(.074 + .05 * u + .012 * Math.sin(u * 3.1), u)); } S.upper = mesh(new TH.LatheGeometry(pts, 26), S.arm.cloth, sc, false); S.upper.scale.z = .85; }
-    S.foe = makeFoe(sc); S.noMirror.push(...S.hideInMirror, S.blob, S.ring, S.trail, S.flash, S.upper, S.arm.group);
+    S.me = paddle(1.06); S.left = People.leftArm(S.toneI = 1); S.left.group.scale.x = -1; sc.add(S.left.group); S.arm = People.player(People.TONES[1]); sc.add(S.me.g, S.arm.group);
+    { const pts = []; for (let i = 0; i <= 12; i++) { const u = i / 12; pts.push(new TH.Vector2(.074 + .05 * u + .012 * Math.sin(u * 3.1), u)); } S.upper = mesh(new TH.LatheGeometry(pts, 26), S.arm.cloth, sc, false); S.upper.scale.z = .85; S.upperL = S.upper.clone(); sc.add(S.upperL); }
+    S.foe = makeFoe(sc); S.noMirror.push(...S.hideInMirror, S.blob, S.ring, S.trail, S.flash, S.upper, S.arm.group, S.upperL, S.left.group);
     S.feetSh = [0, 1].map(() => { const m = new TH.Mesh(new TH.PlaneGeometry(.30, .46), S.blob.material.clone()); m.rotation.x = -Math.PI / 2; m.material.opacity = .6; sc.add(m); return m; });
     S.resize();
   };
@@ -231,7 +231,10 @@
     const c = r.P[id('spine01')], fy = new TH.Quaternion().setFromAxisAngle(Y, chest * .8), fs = spring(sp, 'fs', P.clamp(hv.z * .06, -.12, .2), dt, 12, .55), hq = fy.clone().multiply(qe(-1.15 + fs, .5, -.35)), fp = v3(.31 + .07 * fore - fs * .4, -.21 + .06 * fore + fs * .5 + br * .004, .33 - fs * .9).applyQuaternion(fy).add(c);
     // before his serve the ball rests on the open palm, and the same hand throws it
     const sv = S.foeBall ? 1 : 0, u = F.sv = (F.sv || 0) + (sv - (F.sv || 0)) * (1 - Math.exp(-dt * (sv ? 11 : 6))); if (u > .01) { const H = People.H['.L'], up = palmUp(H), off = H.w.clone().lerp(H.web, .95).addScaledVector(H.t, -.028).addScaledVector(H.pn, .034).sub(H.w).applyQuaternion(up); if (S.foeBall) F.sb = v3(S.foeBall.x, S.foeBall.y, S.foeBall.z); if (F.sb) { fp.lerp(F.sb.clone().sub(off), ease(u)); hq.slerp(up, ease(u)); } }
-    if (F.op !== u) { F.op = u; People.relax(r, '.L', 1 - .75 * u); } People.armTo(r, '.L', { p: fp, Q: hq }, v3(.7, -1, -.3));
+    if (F.op !== u && F.op !== -1) { F.op = u; People.relax(r, '.L', 1 - .75 * u); }
+    // a point won or lost shows
+    { const m = S.mood; if (m) { m.t += dt; const q = m.t < 1.6 ? Math.sin(Math.min(1, m.t / .28) * Math.PI / 2) * (1 - ease(P.clamp((m.t - 1) / .6, 0, 1))) : 0; if (q > .001) { if (m.w > 0) { const pump = Math.sin(Math.min(1, m.t / .7) * Math.PI * 2) * .05; fp.lerp(v3(.27, .02 + pump + (m.big ? .12 : 0), .30).applyQuaternion(fy).add(c), q); hq.slerp(fy.clone().multiply(qe(-2.2, .2, -.2)), q); } else { r.W[id('head')].multiply(qe(.34 * q, 0, .05 * q)); fp.add(v3(0, -.10 * q, -.06 * q)); } } } }
+    if (S.mood && S.mood.w > 0 && S.mood.t < 1.6) { People.relax(r, '.L', 2.6); F.op = -1; } else if (F.op === -1) People.relax(r, '.L', 1); People.armTo(r, '.L', { p: fp, Q: hq }, v3(.7, -1, -.3)); r.solve();
     F.feet.forEach((f, i) => { const s = i ? -1 : 1, tx = F.x + s * (.29 + land * .03) + F.vx * .06, tz = F.z - .1 + (i ? -.14 : .06) + hips * s * -.10; if (f.t >= 1 && Math.hypot(tx - f.x, tz - f.z) > .10 && F.feet[1 - i].t >= .7) { f.t = 0; f.a = { x: f.x, z: f.z }; } let y = 0; if (f.t < 1) { f.t = Math.min(1, f.t + dt * (5.2 + Math.min(4, Math.abs(F.vx) * 3))); const e = ease(f.t); f.x = f.a.x + (tx - f.a.x) * e; f.z = f.a.z + (tz - f.a.z) * e; y = Math.sin(f.t * Math.PI) * .055; }
       y += hop * .022; const heel = P.clamp(.10 + (i ? hips * -.35 : hips * .2) + land * -.08 + y * 3.2, 0, .5); r.L[id(i ? 'toe2-1.R' : 'toe2-1.L')] = qe(-heel * .9, 0, 0);     // up on the balls of the feet
       People.legTo(r, i ? '.R' : '.L', v3(f.x, People.rest('foot.L').y + y + Math.sin(heel) * .085, f.z), v3(s * (.38 - land * .1), 0, 1), qe(heel, s * .30 + hips * .3, 0));
@@ -254,7 +257,17 @@
     { const el = r.P[id('lowerarm01.R')], a = sh.clone().lerp(el, .12), b = v3(S.camera.position.x + .16, S.camera.position.y - .72, S.camera.position.z + .12), d = b.clone().sub(a), l = d.length(); S.upper.position.copy(a); S.upper.scale.set(1, l, 1); S.upper.quaternion.setFromUnitVectors(Y, d.divideScalar(l)); }
     S.me.g.position.copy(pp); S.me.g.quaternion.copy(st.padQ);
   };
-  S.tone = i => { S.arm.skin.color.set(People.TONES[i]); };
+  // Your other hand: holds the ball on the open palm, throws it, and drops out of the picture
+  S.poseLeft = function (st, dt) {
+    const r = S.left, id = People.id, o = cur.L || (cur.L = { u: 0, b: null }), k = st.hold ? 9 : 4.5; if (st.hold) o.b = v3(st.ball.p.x, st.ball.p.y, st.ball.p.z); o.u += ((st.hold ? 1 : 0) - o.u) * (1 - Math.exp(-Math.max(dt, 0) * k)); const on = !st.menu && o.b && o.u > .02; r.group.visible = S.upperL.visible = !!on; if (!on) return;
+    // worked out as a right arm in a mirror
+    const H = People.H['.R'], Q = r.pq || (r.pq = (() => { const f = v3(-.35, .02, -.93).normalize(), n = v3(0, 1, 0).addScaledVector(f, -f.y).normalize(), m = (a, b) => new TH.Matrix4().makeBasis(a, b, v3().crossVectors(a, b)); return new TH.Quaternion().setFromRotationMatrix(m(f, n).multiply(m(H.f.clone(), H.pn.clone()).invert())); })());
+    const off = H.w.clone().lerp(H.web, .95).addScaledVector(H.t, -.028).addScaledVector(H.pn, .034).sub(H.w).applyQuaternion(Q), e = ease(P.clamp(o.u, 0, 1)), b = o.b, away = 1 - e, p = v3(-b.x + away * .30, b.y - away * .62, b.z + away * .30).sub(off), sh = v3(-(st.body - .30), 1.02, b.z + .62), a = id('upperarm01.R');
+    r.root.set(0, 0, 0); r.fix = r.fix || {}; const rest = People.rest('upperarm01.R').distanceTo(People.rest('lowerarm01.R')) + People.rest('lowerarm01.R').distanceTo(People.rest('wrist.R')), d = p.clone().sub(sh), D = d.length(); if (D > rest * .96) sh.addScaledVector(d, (D - rest * .96) / D);
+    r.fix[a] = sh; r.fix[id('wrist.R')] = p; r.P[a].copy(sh); People.armTo(r, '.R', { p, Q }, v3(.8, -.8, .1)); const lift = new TH.Quaternion().slerp(r.W[a], .75), a0 = People.rest('upperarm01.R'); if (S.above) for (const i of S.above) { r.W[i] = lift; r.fix[i] = People.rest(People.info.bones[i].n).clone().sub(a0).applyQuaternion(lift).add(sh); } r.solve(); r.commit();
+    const el = r.P[id('lowerarm01.R')], A = sh.clone().lerp(el, .12), c = S.camera.position, B = v3(-c.x + .16, c.y - .72, c.z + .12), dd = B.clone().sub(A), l = dd.length(); A.x *= -1; dd.x *= -1; S.upperL.position.copy(A); S.upperL.scale.set(1, l, .85); S.upperL.quaternion.setFromUnitVectors(Y, dd.divideScalar(l));
+  };
+  S.tone = i => { S.left.skin.color.set(People.TONES[i]); S.arm.skin.color.set(People.TONES[i]); };
 
   // the page can lay itself out sideways, so sizes come from here and not from the window
   S.rot = false; S.W = () => S.rot ? innerHeight : innerWidth; S.H = () => S.rot ? innerWidth : innerHeight; S.two = false;
@@ -281,7 +294,7 @@
     S.time = time;
     const k = 1 - Math.exp(-dt * 5); camP.lerp(st.menu ? v3(Math.sin(time * .16) * .5 - .1, 1.42, -.1) : v3(st.body * .42 + .02, 1.70 + .06 * (st.pad.y - 1), 2.7 - P.clamp(1.7 - st.pad.z, 0, .8) * .55), S.snap ? 1 : k * (st.menu ? .5 : 1));
     const c = S.camera, sh = st.shake || 0; { const n = (a, b) => Math.sin(time * a) * .6 + Math.sin(time * a * 2.3 + b) * .4; c.position.set(camP.x + n(41, 1) * sh * .6 + n(.7, 2) * .006, camP.y + n(47, 3) * sh * .6 + n(.9, 4) * .005, camP.z); } if (st.menu) c.lookAt(S.foe.x + .02, .86, -2.1); else c.lookAt(camP.x * .45 + P.clamp(st.ball.p.x, -1, 1) * .05, S.wide ? .55 : .62, S.wide ? -.1 : -.45); const kick = (st.kick || 0) * 2.2; if (Math.abs((S.kf || 0) - kick) > .01 || S.menuF !== st.menu) { S.kf = kick; S.menuF = st.menu; c.fov = (st.menu ? Math.min(S.fov, 48) : S.fov) - kick; c.updateProjectionMatrix(); }
-    S.me.g.visible = S.arm.group.visible = S.upper.visible = !st.menu; if (!st.menu) S.poseMe(st);
+    S.me.g.visible = S.arm.group.visible = S.upper.visible = !st.menu; if (!st.menu) S.poseMe(st); S.poseLeft(st, dt);
     const b = st.ball; S.ball.visible = b.show; S.ball.position.set(b.p.x, b.p.y, b.p.z); const w = P.len(b.w) * Math.min(1, st.ts); if (w > .1) S.ball.quaternion.premultiply(new TH.Quaternion().setFromAxisAngle(v3(b.w.x, b.w.y, b.w.z).normalize(), w * dt * .35));
     const on = Math.abs(b.p.x) < T.hw && Math.abs(b.p.z) < T.hl && b.p.y > T.y, gy = on ? T.y : 0, hgt = b.p.y - gy; S.blob.visible = b.show; S.blob.position.set(b.p.x, gy + .0025, b.p.z); S.blob.scale.setScalar(.055 + hgt * .09); S.blob.material.opacity = P.clamp(.85 - hgt * .8, .15, .85);
     trailPose(b); swoosh(st, dt); if (second) S.ring.position.set(-S.ring.position.x, S.ring.position.y, -S.ring.position.z); else { S.ring.t += dt * 3.2; S.flash.t += dt * 6; }

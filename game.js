@@ -7,8 +7,11 @@
     club: { ts: .9, strict: .75, roll: 1, foe: 3, err: .11, pace: 7, reach: .34, foot: 4, spin: 190, mag: .5 },
     pro: { ts: 1, strict: 1, roll: 0, foe: 4.3, err: .075, pace: 9.2, reach: .26, foot: 3.6, spin: 290, mag: .28 }
   };
+  // How much the game helps you. track: how far the paddle is taken to the ball. mag: the same for a finger.
+  // None is the bare truth: the paddle is where your hand is, and the ball leaves it the way the blade sends it.
+  const AS = { full: { track: 1 }, semi: { track: .4 }, none: { track: 0 } }; let assist = 'full'; try { assist = localStorage.ld_assist || 'full'; } catch (e) {} if (!AS[assist]) assist = 'full'; const bare = () => assist === 'none';
   let level = 'easy', best = 0; try { level = localStorage.ld_level || 'easy'; best = +localStorage.ld_best || 0; } catch (e) {} if (!LV[level]) level = 'easy';
-  const save = () => { try { localStorage.ld_level = level; localStorage.ld_best = best; } catch (e) {} };
+  const save = () => { try { localStorage.ld_level = level; localStorage.ld_assist = assist; localStorage.ld_best = best; } catch (e) {} };
 
   const G = window.LD = { mode: 'menu', control: 'touch', score: [0, 0], server: 0, first: 0, t: 0, ball: { p: V(0, .95, 1.6), v: V(), w: V(), show: false } };
   const st = { pad: V(.1, .95, 1.8), padQ: new TH.Quaternion(), ball: G.ball, menu: true, ts: 1, shake: 0, body: 0, kick: 0, hitP: V(), hitK: 0, near: true };
@@ -115,10 +118,10 @@
   const serveCue = () => G.control === 'touch' ? 'Tap to toss, then swipe up through the ball' : 'Flick the phone up to toss, then swing';
   function newPoint() {
     if (G.practice) G.server = 1; R.reason = ''; me.late = null; R.phase = 'serve'; R.done = false; R.hits = 0; R.bounces = 0; R.pred = null; R.cord = false; R.wait = 0; B.show = true; B.v = V(); B.w = V(); S.hist.length = 0;
-    if (G.server === 0) cue(serveCue()); else { cue(''); foe.side = rnd(-.35, .3); }
+    if (G.server === 0) cue(serveCue()); else { cue(''); foe.side = rnd(-.35, .3); foe.pause = rnd(1.05, 1.95); foe.tv = rnd(2.8, 3.7); }
     drawScore();
   }
-  function toss(lift) { if (R.phase !== 'serve' || G.server !== 0 || G.t < G.hold) return; R.phase = 'toss'; B.v = V(0, G.control === 'touch' ? 3.05 : 3.7, 0); me.lock = lift ? G.t : 0; VS.send({ k: 'toss', v: B.v.y }); cue('Swing as it drops'); }
+  function toss(lift, vy) { if (R.phase !== 'serve' || G.server !== 0 || G.t < G.hold) return; R.phase = 'toss'; B.v = V(0, vy ? clamp(2.7 + vy * .42, 3.1, 4) : G.control === 'touch' ? 3.05 : 3.7, 0); me.lock = lift ? G.t : 0; VS.send({ k: 'toss', v: B.v.y }); cue('Swing as it drops'); }
   function launched(who, v, w) { B.v = v; B.w = w; R.last = who; R.bounces = 0; R.hits++; R.cord = false; R.pred = null; R.fresh = true; VS.sm = 0; }
   function rpm(w) { return Math.round(len(w) * 9.549 / 10) * 10; }
   function readout(v, w, serve, sw) { $('sb2').style.width = clamp(sw / 14, .03, 1) * 100 + '%'; $('sv').textContent = `Swing ${sw.toFixed(1)} m/s`; G.last = { sw, kmh: len(v) * 3.6, rpm: rpm(w), top: -w.x * 9.55, side: w.y * 9.55 };
@@ -126,27 +129,33 @@
     if (r > 500) n = s > a * 1.1 ? 'Sidespin' : top > 0 ? 'Topspin' : 'Backspin'; if (r > 500 && s > 25 && s <= a * 1.1 && s > a * .55) n = 'Side-' + n.toLowerCase();
     $('kind').textContent = serve ? n + ' serve' : k > 58 && top > -60 ? (r > 2500 ? 'Power loop' : 'Smash') : k < 17 ? 'Soft touch' : v.y > 3.6 && k < 45 ? 'Lob' : n; $('nums').textContent = `${r.toLocaleString('en-US')} rpm · ${k} km/h`; $('shot').classList.add('on'); G.shotT = G.t;
   }
+  // which way the blade really faces. A finger can't tilt, so the wrist pad does it, from a slightly closed start
+  function trueN(touch) {
+    const t = .15 + WR.y * .42 + hand.v.y * .022, y = clamp(-WR.x * .5 - hand.v.x * .03, -.6, .6), a = touch ? null : new TH.Vector3(0, 0, -1).applyQuaternion(hand.nq), q = touch ? V(-Math.sin(y) * Math.cos(t), -Math.sin(t), -Math.cos(y) * Math.cos(t)) : V(a.x, a.y, a.z); if (q.z > 0) { q.x = -q.x; q.y = -q.y; q.z = -q.z; } return P.norm(q);
+  }
   function myHit(serve, late) {
-    const L = LV[level], touch = G.control === 'touch', sw = bestSwing(), n0 = new TH.Vector3(0, 0, -1).applyQuaternion(touch ? hand.q : hand.nq); if (n0.z > 0) n0.negate();
+    const L = LV[level], touch = G.control === 'touch', real = bare(), sw = real && !serve ? hand.v : bestSwing(), n0 = new TH.Vector3(0, 0, -1).applyQuaternion(touch ? hand.q : hand.nq); if (n0.z > 0) n0.negate();
     const close = touch ? WR.y : clamp(-n0.y * 1.5, -1, 1), S1 = len(sw);
     n0.x *= touch ? .9 : .6; n0.y *= .3; n0.z = Math.min(n0.z, -.5); n0.normalize(); const n = V(n0.x, n0.y, n0.z);
     // wrist and brush turn into spin; the faster the swing the more of it
     const turn = touch ? WR.x : 0, wrist = V(-close * (close > 0 ? 110 + 20 * S1 : 170 + 22 * S1), -turn * (60 + 20 * S1) + (touch ? Math.sign(F.bend) * Math.max(0, Math.abs(F.bend) - .18) * (60 + 26 * S1) : 0), 0);
-    let v, w, why = '';
+    let v, w, why = ''; const strict = assist === 'full' ? L.strict : Math.max(L.strict, real ? 1 : .75);
     if (serve) {
       const c = P.contact(V(0, -2.4, 0), V(), n, sw, .82, 1.1, .35); w = add(c.w, mul(wrist, .8)); if (len(w) > 400) w = mul(w, 400 / len(w));
-      w.x = Math.max(w.x, -190); const f = clamp(-sw.z * .62 + 1.2, 2.2, 7.4); v = P.solveServe(B.p, w, clamp(B.p.x * -.2 + sw.x * .12, -.55, .55), -clamp(.45 + f * .11, .5, 1.12), f); const e = L.strict * .1; v = add(v, V(gauss() * e, gauss() * e, gauss() * e));
+      w.x = Math.max(w.x, -190); const f = clamp(-sw.z * .62 + 1.2, 2.2, 7.4); v = P.solveServe(B.p, w, clamp(B.p.x * -.2 + sw.x * .12, -.55, .55), -clamp(.45 + f * .11, .5, 1.12), f); const e = strict * .1 + (real ? Math.abs(B.p.y - 1) * .9 : 0); v = add(v, V(gauss() * e, gauss() * e, gauss() * e));
       R.own = true;
-    } else { const o = { strict: L.strict, roll: L.roll, their: R.their || 0, close, wrist, off: clamp((me.off / L.reach - .4) / .6, 0, 1), side: R.theirS || 0 }; let r = P.strike(late || B, n, sw, -1, o); why = r.why;
-      if (late && !why) r = P.strike({ p: B.p, v: late.v, w: late.w }, n, sw, -1, { ...o, strict: 0 }); v = r.v; w = r.w; }     // a late swing is judged from where the ball really was
-    if (late) { B.v = v; B.w = w; R.pred = null; R.fresh = true; R.bounces = 0; me.late = null; } else { me.late = serve ? null : { p: { ...B.p }, v: { ...B.v }, w: { ...B.w }, t: G.t, pw: power(sw) }; launched(0, v, w); me.cool = .3; }
+    } else if (real) {     // the true angle of the blade, nothing straightened
+      const r = P.rebound(B, trueN(touch), sw, me.off); v = r.v; w = r.w; why = r.why;
+    } else { const o = { strict, roll: assist === 'full' ? L.roll : 0, their: R.their || 0, close, wrist, off: clamp((me.off / L.reach - .4) / .6, 0, 1), side: R.theirS || 0 }; let r = P.strike(late || B, n, sw, -1, o); why = r.why;
+      if (late && !why) r = P.strike({ p: B.p, v: late.v, w: late.w }, n, sw, -1, { ...o, strict: 0 }); v = r.v; w = r.w; if (assist === 'semi') { const x = trueN(touch); const t = P.rebound(late || B, x, sw, clamp(me.off / L.reach, 0, 1)); v = lerp(v, t.v, .22); w = lerp(w, t.w, .22); if (!why) why = t.why; } }     // a late swing is judged from where the ball really was
+    if (late) { B.v = v; B.w = w; R.pred = null; R.fresh = true; R.bounces = 0; me.late = null; } else { me.late = serve || real ? null : { p: { ...B.p }, v: { ...B.v }, w: { ...B.w }, t: G.t, pw: power(sw) }; launched(0, v, w); me.cool = .3; }
     VS.send({ k: 'hit', p: arr(B.p), v: arr(v), w: arr(w), s: serve ? 1 : 0, l: late ? 1 : 0 });
     R.reason = why; hand.log.length = 0; const pw = clamp((len(v) - 2.5) / 15, .08, 1);
     tock(620 + 240 * pw, .55 * pw + .15, .07, .6, B.p.x); buzz(12 + 22 * pw | 0); NET.buzz++; st.shake = pw > .5 ? .035 * pw : 0; st.kick = pw * pw; if (pw > .62) { G.freeze = .045; cheer(.18); } readout(v, w, serve, S1); cue(''); st.hitP = { ...B.p }; st.hitK = pw; st.near = true; S.flash.t = 0;
   }
   function award(who, why) {
-    if (R.done || (VS.on && R.last === 0)) return; R.done = true; R.phase = 'dead'; R.wait = 1.7; if (who === 1 && R.last === 0 && R.reason) why = R.reason;
-    if (G.practice) { const hit = R.last === 0; G.score[hit && who === 0 ? 0 : 1]++; R.wait = 1.1; say(!hit ? 'Missed it' : who === 0 ? 'On the table' : 'Off the table', !hit ? 'Swing as it reaches you' : who === 0 ? '' : why); drawScore(); return; }
+    if (R.done || (VS.on && R.last === 0)) return; R.done = true; R.phase = 'dead'; R.wait = 1.7; if (who === 1 && R.last === 0 && R.reason) why = R.reason; if (who === 1 && R.last === 1 && me.miss) why = me.miss; me.miss = ''; S.mood = { w: who === 1 ? 1 : -1, t: 0, big: R.hits > 4 };
+    if (G.practice) { const hit = R.last === 0; G.score[hit && who === 0 ? 0 : 1]++; R.wait = 1.1; say(!hit ? 'Missed it' : who === 0 ? 'On the table' : 'Off the table', !hit ? (bare() && /^Ball/.test(why) ? why : 'Swing as it reaches you') : who === 0 ? '' : why); drawScore(); return; }
     const n = G.score.slice(); n[who]++; const [a, b] = n, m = a + b, sv = a >= 10 && b >= 10 ? (G.first + m) % 2 : (G.first + (m >> 1)) % 2;
     VS.send({ k: 'pt', w: who, s: n, sv, y: why }); scored(who, why, n, sv, R.hits);
   }
@@ -198,8 +207,10 @@
     if (VS.on) { const r = VS.r; if (!r) return; const k = 1 - Math.exp(-dt * 24), kb = 1 - Math.exp(-dt * 7); foe.hand = lerp(foe.hand, r.h, k); fq.slerp(r.q, k); foe.f += (r.f - foe.f) * k; foe.x += (clamp(r.h.x - .03 + .47 * r.f, -1.5, 1.6) - foe.x) * kb; foe.z += (Math.min(-1.78, r.h.z - .46) - foe.z) * kb; return; }
     const L = LV[level]; foe.cool -= dt; foe.anim += dt; let goal = foeReady, rate = 9, q, bx = .15, bz = -2.12, br = 5;
     if ((R.phase === 'serve' || R.phase === 'fserve') && G.server === 1) {
-      const x = foe.side, z = -1.62; foe.fore = 1; foe.base = V(x, 1, z); bx = x + .42; goal = V(x - .16, 1.02, z - .24); if (R.phase === 'serve') { B.p = V(x, .98, z + .05); B.v = V(); }
-      q = face(1, -.25, -.5, 1.25);
+      const x = foe.side, z = -1.62; foe.fore = 1; foe.base = V(x, 1, z); bx = x + .42; const w = foe.pause - R.wait, dip = w < .34 ? Math.sin(clamp(1 - w / .34, 0, 1) * Math.PI * .85) : 0; if (R.phase === 'serve') { B.p = V(x, .98 + Math.sin(G.t * 2) * .003 - dip * .075, z + .05); B.v = V(); goal = V(x - .15, 1.03 - dip * .03, z - .2 - dip * .05); q = face(1, -.25, -.5, 1.25); }
+      else {   // draw back while the ball is up, then whip through as it drops
+        const left = (B.v.y + Math.sqrt(Math.max(0, B.v.y * B.v.y + 19.6 * (B.p.y - 1.02)))) / 9.81, back = smooth(1 - (left - .16) / .3), go = smooth(1 - left / .15); goal = V(x - .13 - .14 * back * (1 - go) + .12 * go, 1.05 + .13 * back * (1 - go) - .06 * go, z - .2 - .16 * back * (1 - go) + .2 * go); rate = go > 0 ? 26 : 12; q = face(1, -.25 - .35 * back * (1 - go) + .3 * go, -.5 - .5 * back * (1 - go) + .6 * go, 1.25);
+      }
     } else if (foe.anim < .5) {
       const a = smooth(foe.anim / .17), f = foe.from, s = foe.fore ? 1 : -1; goal = V(f.x + s * (.12 + .14 * foe.big) * a, f.y + (.02 + foe.kind * (.16 + .2 * foe.big)) * a, f.z + (.18 + .24 * foe.big) * a); rate = foe.anim > .3 ? 10 : 28; q = face(foe.fore, foe.kind * .65 * a, s * .55 * a); bx = foe.x; br = 2;
     } else if (foe.plan && R.phase === 'rally' && R.last === 0) {
@@ -223,13 +234,17 @@
     if (R.phase === 'toss') goal = V(B.p.x + .02, .98, B.p.z + .26);
     if (R.phase === 'rally' && R.last === 1 && p) goal = V(p.p.x, clamp(p.p.y, .84, 1.6), p.p.z + stand(p));
     if (G.control !== 'touch') {
-      const live = R.phase === 'rally' && R.last === 1 && p, c = live ? { easy: .95, club: .8, pro: .6 }[level] : .25; goal = V(goal.x - hand.off.x * c, goal.y - hand.off.y * c, goal.z);
+      const live = R.phase === 'rally' && R.last === 1 && p, k = AS[assist].track, c = live ? { easy: .95, club: .8, pro: .6 }[level] * k : .25 * k; if (bare() && R.phase === 'rally') {
+        // your stance: the paddle hangs from where you stand, and leaning or reaching to a side carries you that way
+        me.cx = clamp((me.cx || 0) + hand.off.x * 1.35 * dt / 1.8, -.7, .7); goal = V(.12 + me.cx, 1, 1.74);
+      } else { me.cx = 0; if (live && k < 1) goal = V(.12 + (goal.x - .12) * .7, 1 + (goal.y - 1) * .75, goal.z); }
+      goal = V(goal.x - hand.off.x * c, goal.y - hand.off.y * c, goal.z);
       const d = add(goal, me.base, -1), l = len(d), m = Math.min(l, L.foot * dt * clamp(l * 7, .25, 1.4)); if (l > 1e-4) me.base = add(me.base, d, m / l);
-      st.pad = add(me.base, hand.off); st.padQ.copy(hand.q).multiply(hand.base);
+      if (bare()) { const f = new TH.Vector3(0, 0, -1).applyQuaternion(hand.nq); me.arm = lerp(me.arm || V(), V(hand.off.x * 1.35 + clamp(f.x, -.8, .8) * .22, hand.off.y * 1.1, hand.off.z * 1.15), 1 - Math.exp(-dt * 45)); st.pad = add(me.base, me.arm); } else st.pad = add(me.base, hand.off); st.padQ.copy(hand.q).multiply(hand.base);
     } else {
       const held = F.on || (F.at && performance.now() - (F.off || 0) < 260), live = R.phase === 'rally' && R.last === 1 && p; let t = goal;
-      if (held) { const q = F.at; t = V(clamp(q.u, -1.25, 1.25), clamp(.95 + q.w * .5, .84, 1.4), clamp(1.74 - q.w * .7, 1.42, 2.05)); if (R.phase === 'serve' || R.phase === 'toss') t = lerp(t, goal, .6); if (live) { t.x += (p.p.x - t.x) * L.mag; t.y += (p.p.y - t.y) * L.mag * .7; t.z = Math.min(t.z, p.p.z + stand(p)); } }
-      else if (level !== 'easy' && live) t = lerp(me.base, goal, .4);
+      if (held) { const q = F.at; t = V(clamp(q.u, -1.25, 1.25), clamp(.95 + q.w * .5, .84, 1.4), clamp(1.74 - q.w * .7, 1.42, 2.05)); if (R.phase === 'serve' || R.phase === 'toss') t = lerp(t, goal, .6); if (live && !bare()) { const mg = L.mag * AS[assist].track; t.x += (p.p.x - t.x) * mg; t.y += (p.p.y - t.y) * mg * .7; t.z = Math.min(t.z, p.p.z + stand(p)); } }
+      else if (bare()) t = R.phase === 'rally' ? me.base : goal; else if (level !== 'easy' && live) t = lerp(me.base, goal, .4);
       const k = 1 - Math.exp(-dt * (held ? 30 : 9)); me.base = lerp(me.base, t, k); st.pad = { ...me.base };
       // forehand on your right, backhand on your left; the wrist turns over in between
       const turn = me.base.x - me.cx; if (R.phase === 'serve' || R.phase === 'toss') me.fore = 1; else if (power(hand.v) > 2.5) ; else if (turn > .05) me.fore = 1; else if (turn < -.05) me.fore = 0; me.cx += clamp(me.base.x * .3 - me.cx, -.6 * dt, .6 * dt); me.f += (me.fore - me.f) * (1 - Math.exp(-dt * 13));
@@ -240,10 +255,10 @@
     foeMove(dt);
 
     if (VS.on && R.phase === 'serve' && G.server === 1) { B.p = V(-.02, .98, -1.56); B.v = V(); return; }
-    if (R.phase === 'serve' && G.server === 1) { R.wait += dt; if (R.wait > 1.15) { R.phase = 'fserve'; B.v = V(0, 2.9, 0); } return; }
+    if (R.phase === 'serve' && G.server === 1) { R.wait += dt; if (R.wait > (foe.pause || 1.15)) { R.phase = 'fserve'; B.v = V(0, foe.tv || 2.9, 0); } return; }
     if (R.phase === 'dead') { R.wait -= dt; if (R.wait <= 0) { if (R.over) return finish(); newPoint(); return; } }
     if (R.phase === 'serve' && G.control !== 'touch') {     // hold still a moment, then flick the phone up: the ball goes up
-      const v = hand.v; if (!me.set) { me.setT = len(v) < .7 ? (me.setT || 0) + dt : 0; if (me.setT > .22) me.set = true; } else if (v.y > 1.15 && v.y > 1.15 * Math.abs(v.z) && v.y > 1.15 * Math.abs(v.x)) { me.set = false; me.setT = 0; toss(true); }
+      const v = hand.v; if (!me.set) { me.setT = len(v) < .7 ? (me.setT || 0) + dt : 0; if (me.setT > .22) me.set = true; } else if (v.y > 1.15 && v.y > 1.15 * Math.abs(v.z) && v.y > 1.15 * Math.abs(v.x)) { me.set = false; me.setT = 0; toss(true, v.y); }
     } else if (R.phase !== 'toss') me.set = false;
     if (R.phase === 'serve' || R.phase === 'idle') return;
 
@@ -267,13 +282,15 @@
     if (R.phase === 'toss') { const pw = power(bestSwing()), now = power(hand.v), done = now < me.lastP * .97 || B.p.y < .95; me.lastP = now; if (B.v.y < 0 && B.p.y < 1.26 && pw > .55 && done) { R.serve = true; R.phase = 'rally'; myHit(true); } else if (B.p.y < .86) { R.phase = 'serve'; say('No swing', ''); cue(serveCue()); } return; }
     if (R.phase === 'ftoss') { if (B.p.y < .86) R.phase = 'serve'; return; }
     if (R.phase === 'fserve') { if (B.v.y < 0 && B.p.y < 1.02) foeServe(); return; }
-    // player contact
-    if (R.phase === 'rally' && R.last === 1 && R.bounces === 1 && me.cool <= 0 && B.p.z > .2) {
+    // player contact. With no assist the blade has to be in the ball's way at the moment their paths cross
+    if (bare()) { const live = R.phase === 'rally' && R.last === 1 && R.bounces === 1; if (!live) me.g0 = null; else { const gap = st.pad.z - B.p.z, g0 = me.g0; me.g0 = gap; if (g0 != null && g0 > 0 && gap <= 0 && me.cool <= 0) {
+      const t = G.control === 'touch', dx = B.p.x - st.pad.x, dy = B.p.y - st.pad.y, off = Math.hypot(dx / (t ? .115 : .15), dy / (t ? .24 : .19)); if (off < 1) { R.serve = false; me.off = off; me.miss = ''; B.p.z = st.pad.z - .02; myHit(false); drawScoreSoon(); } else { const c = Math.round(Math.max(Math.abs(dx), Math.abs(dy)) * 100); me.miss = `Ball was ${c} cm ${Math.abs(dx) > Math.abs(dy) * .8 ? (dx > 0 ? 'to your right' : 'to your left') : dy > 0 ? 'higher' : 'lower'}`; } } } }
+    else if (R.phase === 'rally' && R.last === 1 && R.bounces === 1 && me.cool <= 0 && B.p.z > .2) {
       const pad = st.pad, gap = pad.z - B.p.z, pw = power(hand.v), peak = pw < me.lastP, give = G.control === 'touch' ? 0 : .6, side = Math.hypot(B.p.x - pad.x + hand.off.x * give, (B.p.y - pad.y + hand.off.y * give) * .4), reach = .16 + Math.min(.3, pw * .035), short = p && p.p.z < 1.45, must = short && B.p.z > p.p.z + .015, rising = pw > .6 && pw >= me.lastP && !must;
-      if (side < L.reach && ((must && gap < .3 && gap > -.8) || (gap < .035 && gap > (power(bestSwing()) > 1.5 ? -.8 : -.45) && !(rising && gap > -.32)) || (gap < reach && gap > 0 && pw > 1.8 && peak))) { R.serve = false; me.off = side; st.pad = V(B.p.x, B.p.y, B.p.z + .03); me.base = add(me.base, V((B.p.x - pad.x) * .8, (B.p.y - pad.y) * .8, G.control !== 'touch' ? 0 : B.p.z + .03 - pad.z)); myHit(false); drawScoreSoon(); }
+      if (side < L.reach * (assist === 'semi' ? .45 : 1) && ((must && gap < .3 && gap > -.8) || (gap < .035 && gap > (assist === 'semi' ? -.3 : power(bestSwing()) > 1.5 ? -.8 : -.45) && !(rising && gap > -.32)) || (gap < reach && gap > 0 && pw > 1.8 && peak))) { R.serve = false; me.off = side; st.pad = V(B.p.x, B.p.y, B.p.z + .03); me.base = add(me.base, V((B.p.x - pad.x) * .8, (B.p.y - pad.y) * .8, G.control !== 'touch' ? 0 : B.p.z + .03 - pad.z)); myHit(false); drawScoreSoon(); }
     }
     // a swing that arrives a moment after the ball has touched the blade still counts
-    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = G.mir ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
+    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = assist === 'semi' ? .07 : G.mir ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
       if (G.t - me.late.t > win) me.late = null; else if (pw > 2.4 && pw > me.late.pw * 1.5 && pw < me.lastP) myHit(false, me.late); }
     me.lastP = power(hand.v);
   }
@@ -281,10 +298,11 @@
 
   /* ---------- screens ---------- */
   const show = id => { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; };
-  function startMatch() { G.practice = !!G.want; $('again').hidden = false; layout(); G.score = [0, 0]; G.first = G.server = VS.on && !VS.host ? 1 : 0; R.over = false; G.mode = 'play'; st.menu = false; G.hold = G.t + .4; show(''); if (G.control === 'motion') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} $('re').hidden = G.control !== 'motion'; wp.hidden = G.control !== 'touch'; $('tvw').hidden = !!(SEAT || G.tv); $('lvl').textContent = { easy: 'Easy', club: 'Club', pro: 'Pro' }[level]; newPoint(); }
+  function startMatch() { G.practice = !!G.want; $('again').hidden = false; layout(); G.score = [0, 0]; G.first = G.server = VS.on && !VS.host ? 1 : 0; R.over = false; G.mode = 'play'; st.menu = false; G.hold = G.t + .4; show(''); if (G.control === 'motion') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} $('re').hidden = G.control !== 'motion'; wp.hidden = G.control !== 'touch'; $('tvw').hidden = !!(SEAT || G.tv); $('lvl').textContent = { easy: 'Easy', club: 'Club', pro: 'Pro' }[level] + { full: '', semi: ' · Semi assist', none: ' · No assist' }[assist]; newPoint(); }
   function finish() { R.over = false; R.phase = 'idle'; G.mode = 'over'; const w = G.score[0] > G.score[1]; $('ot').textContent = w ? 'You win' : OPP() + (VS.on && !SEAT ? ' wins' : ' wins'); $('os').textContent = `${G.score[0]}–${G.score[1]}`; $('ob').textContent = `Longest rally so far: ${best} shots`; if (w) cheer(1); show('over'); }
   function menu() { if (SITE && room && G.guest) { G.guest = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} } if (G.tvv) tvView(false); G.two = false; clearInterval(waitTimer); VS.stop(); if (G.friend && room) room.presence({ role: 'idle', with: null, g: null }).catch(() => {}); G.friend = false; G.asPad = false; G.mode = 'menu'; st.menu = true; R.phase = 'idle'; R.over = false; B.show = false; show('menu'); pickLevel(level); }
-  function pickLevel(l) { level = l; save(); for (const b of document.querySelectorAll('#levels button')) b.setAttribute('aria-pressed', b.dataset.l === l); $('ld').textContent = { easy: 'Every clean hit lands. Learn the swing.', club: 'Misread the spin or hit too flat and you miss.', pro: 'Full speed, heavy spin, no help at all.' }[l]; }
+  function pickLevel(l) { level = l; save(); for (const b of document.querySelectorAll('#levels button')) b.setAttribute('aria-pressed', b.dataset.l === l); $('ld').textContent = { easy: 'Slow balls, light spin.', club: 'Faster, with real spin.', pro: 'Full speed and heavy spin.' }[l]; pickAssist(assist); }
+  function pickAssist(a) { assist = a; save(); for (const b of document.querySelectorAll('#assist button')) b.setAttribute('aria-pressed', b.dataset.a === a); $('ad').textContent = { full: 'The paddle finds the ball. You time the swing.', semi: 'It gets you part of the way. Bad angles and timing miss.', none: 'You reach, aim and time everything. Very hard.' }[a]; }
 
   let perms = null, pstate = null, ready = Promise.resolve();
   if (window.claude && claude.use) ready = claude.use('permissions').then(async p => { perms = p; if (p) { try { pstate = await p.state('motion'); } catch (e) {} } }).catch(() => {});
@@ -315,8 +333,14 @@
   // A mirrored TV shows the phone's own screen shape, so the phone's screen has to be sideways for the picture to fill the TV.
   // iOS can do that without the phone moving; this waits for it and carries on by itself.
   let wideNext = null, wideT = 0; const isWide = () => innerWidth > innerHeight;
-  function whenWide(fn) { if (isWide()) { fn(); return; } wideNext = fn; wideT = 0; G.mode = 'turn'; show('turn'); }
+  function whenWide(fn) { if (isWide()) { fn(); return; } wideNext = fn; wideT = 0; if (fn !== carryOn) { $('th').textContent = 'Turn the screen sideways'; $('tp').textContent = 'The game starts by itself once the picture is wide. Portrait Orientation Lock has to be off.'; } G.mode = 'turn'; show('turn'); }
   function wideTick(dt) { wideT = isWide() ? wideT + dt : 0; if (wideT > .3 && wideNext) { const f = wideNext; wideNext = null; f(); } }
+  // iPhones can turn the picture back mid-rally. The point freezes at once and picks up when it is wide again; the paddle stays set.
+  let flipT = 0; const carryOn = () => { VS.send({ k: 'rs' }); G.mode = 'play'; G.hold = G.t + .3; G.freeze = .8; show(''); };
+  function flipGuard(dt) { if (!G.tvv || G.mode !== 'play' || G.view || isWide()) { flipT = 0; return; } flipT += dt; if (flipT > .12) { flipT = 0; VS.send({ k: 'pz' }); $('th').textContent = 'The screen turned'; $('tp').textContent = 'Point paused. Hold the phone sideways and it carries on by itself.'; whenWide(carryOn); } }
+  // no sensor news while swinging: say so instead of leaving a dead paddle
+  let deaf = false; function sensorGuard() { if (G.control !== 'motion' || !M.seen || document.hidden) return; const q = performance.now() - M.pt > 1500; if (q && !deaf && G.mode === 'play') { deaf = true; $('pause').click(); $('ph').textContent = 'No motion from your phone. If Guided Access is on, turn its Motion option back on.'; } else if (!q && deaf) { deaf = false; $('ph').textContent = PH; if (G.mode === 'pause') $('resume').click(); } }
+  const PH = $('ph').textContent; G.flipGuard = flipGuard; G.sensorGuard = sensorGuard;
   const goOn = () => { if (G.control === 'motion') { G.mode = 'calib2'; G.cal = 0; show('calib'); } else { VS.send({ k: 'rs' }); G.mode = 'play'; G.hold = G.t + .3; show(''); } };
   $('tvw').onclick = () => { if (G.tvv) { tvView(false); return; } tvView(true); if (G.mode === 'play' && !isWide()) { VS.send({ k: 'pz' }); whenWide(goOn); } };
   $('tskip').onclick = () => { tvView(false); const f = wideNext; wideNext = null; if (f) f(); }; $('tw2').onclick = () => { G.two = !G.two; layout(); };
@@ -449,7 +473,7 @@
   }
   /* what another screen needs to draw this match: sent only while one is watching */
   let castT = 0, says = 0; const lastSay = ['', ''];
-  const other = (s, f, hnd, hq, hf, ball) => { const pad = flip(hnd), h = flip(s.pad); return { st: { pad, padQ: HALF.clone().multiply(hq), body: pad.x - .04 - .36 * hf, ball: { p: flip(ball.p), v: flip(ball.v), w: flip(ball.w), show: ball.show }, menu: false, ts: s.ts, shake: 0, kick: 0, hitP: V(), hitK: 0, near: false }, foe: { hand: h, q: HALF.clone().multiply(s.padQ), x: clamp(h.x - .03 + .47 * f, -1.5, 1.6), z: Math.min(-1.78, h.z - .46), f } }; };
+  const other = (s, f, hnd, hq, hf, ball) => { const pad = flip(hnd), h = flip(s.pad); return { st: { pad, padQ: HALF.clone().multiply(hq), body: pad.x - .04 - .36 * hf, ball: { p: flip(ball.p), v: flip(ball.v), w: flip(ball.w), show: ball.show }, menu: false, ts: s.ts, shake: 0, kick: 0, hitP: V(), hitK: 0, near: false, hold: s.fhold, fhold: s.hold }, foe: { hand: h, q: HALF.clone().multiply(s.padQ), x: clamp(h.x - .03 + .47 * f, -1.5, 1.6), z: Math.min(-1.78, h.z - .46), f } }; };
   const qa = q => [q.x, q.y, q.z, q.w].map(r3);
   function cast() {
     if (!SITE || !room || (VS.on && !VS.host)) return; const now = performance.now(); if (now - castT < 22) return; if (!room.peers().some(p => p.presence && p.presence.role === 'screen')) return; castT = now;
@@ -474,7 +498,7 @@
     if (num(src.sc, 2) && (src.sc.join() !== G.score.join() || src.sv !== G.server || !v.drawn)) { G.score = src.sc.slice(); G.server = src.sv ? 1 : 0; v.drawn = 1; $('s0').textContent = G.score[0]; $('s1').textContent = G.score[1]; $('p0').classList.toggle('srv', !G.server); $('p1').classList.toggle('srv', !!G.server); S.drawBoard(G.score[0], G.score[1], ''); }
     if (Array.isArray(src.m) && src.m[0] !== vMsg) { vMsg = src.m[0]; const t = String(src.m[1]).slice(0, 40); $('ma').textContent = v.vs && /point$/.test(t) ? `Player ${src.m[3] ? 2 : 1}’s point` : t; $('mb').textContent = String(src.m[2]).slice(0, 80); const m = $('msg'); m.classList.remove('go'); void m.offsetWidth; m.classList.add('go'); cheer(.4); }
     if (src.bn !== vBn) { vBn = src.bn; tock(900, .25, .05, .25, B.p.x); }
-    R.phase = String(src.ph); $('cue').textContent = v.vs ? '' : String(src.c || '').slice(0, 60); $('inc').textContent = v.vs ? '' : String(src.i || '').slice(0, 60);
+    R.phase = String(src.ph); st.hold = !G.server && (R.phase === 'serve' || (R.phase === 'toss' && B.v.y > 2.3)); st.fhold = !!G.server && (R.phase === 'serve' || (/^f/.test(R.phase) && B.v.y > 2.2)); S.foeBall = st.fhold ? B.p : null; $('cue').textContent = v.vs ? '' : String(src.c || '').slice(0, 60); $('inc').textContent = v.vs ? '' : String(src.i || '').slice(0, 60);
     if (S.two && !st.menu) { const a = { st, foe: { hand: foe.hand, q: fq, x: foe.x, z: foe.z, f: foe.f } }; halves(); S.pair(a, other(st, +src.f || 0, foe.hand, fq, foe.f, B), dt, T0, 0); return; }
     S.poseFoe(new TH.Vector3(foe.hand.x, foe.hand.y, foe.hand.z), fq, foe.x, foe.z, foe.f, B.p, dt, T0); S.frame(st, dt, T0);
   }
@@ -498,7 +522,7 @@
   $('again').onclick = () => { if (!SEAT) audio(); if (VS.on) { if (G.mode === 'over') { VS.send({ k: 'again' }); VS.round(); } } else startMatch(); }; $('om').onclick = $('pm').onclick = menu;
   $('pause').onclick = () => { if (G.mode === 'play') { G.mode = 'pause'; show('paused'); VS.send({ k: 'pz' }); } }; $('resume').onclick = () => { if (!SEAT) audio(); VS.send({ k: 'rs' }); G.mode = 'play'; G.hold = G.t + .3; show(''); };
   $('re').onclick = $('pr').onclick = () => { if (G.control === 'motion') { if (G.mode === 'play') VS.send({ k: 'pz' }); G.mode = 'calib2'; G.cal = 0; show('calib'); } }; 
-  for (const b of document.querySelectorAll('#levels button')) b.onclick = () => pickLevel(b.dataset.l);
+  for (const b of document.querySelectorAll('#levels button')) b.onclick = () => pickLevel(b.dataset.l); for (const b of document.querySelectorAll('#assist button')) b.onclick = () => pickAssist(b.dataset.a);
   $('link').textContent = LINK.replace('https://', ''); $('link').href = LINK;
   $('copy').onclick = async () => { try { await navigator.clipboard.writeText(LINK); $('copy').textContent = 'Link copied'; } catch (e) { $('copy').textContent = 'Press and hold the link'; } };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') $('pause').click(); });
@@ -514,20 +538,21 @@
   let last = 0, T0 = 0, slow = 0, frames = 0;
   G.tick = function (dt, draw = true) {
     if (G.mode === 'pad') { padTick(dt); return; } if (G.tv) tvSay();
-    if (G.mode === 'split') return; if (G.view) { viewTick(dt); return; } if (G.mode === 'turn') wideTick(dt); cast(); if (VS.on) { VS.flush(); if (!SEAT && performance.now() - VS.heard > 7000) VS.gone('Lost touch with the other player.'); }
+    if (G.mode === 'split') return; if (G.view) { viewTick(dt); return; } if (G.mode === 'turn') wideTick(dt); flipGuard(dt); sensorGuard(); cast(); if (VS.on) { VS.flush(); if (!SEAT && performance.now() - VS.heard > 7000) VS.gone('Lost touch with the other player.'); }
     T0 += dt; const L = LV[level]; if (G.freeze > 0) { G.freeze -= dt; if (!draw || S.two) return; S.frame(st, 0, T0); return; }
     if (G.mode === 'play') { let k = dt * (VS.on ? VS.ts : L.ts); while (k > 1e-6 && G.mode === 'play') { const h = Math.min(k, 1 / 120); sim(h); k -= h; } drift(dt); if (G.shotT && G.t - G.shotT > 1.8) { G.shotT = 0; $('shot').classList.remove('on'); } }
     else { if (G.mode === 'calib') calibTick(dt); else if (G.mode === 'calib2') calibTick(dt); if (G.mode !== 'pause' && G.mode !== 'turn' && G.mode !== 'calib2' && G.mode !== 'play') { foe.base = lerp(foe.base, foeReady, .05); foeMove(dt); } }
     wk.style.transform = `translate(${WR.x * 30}px,${-WR.y * 30}px)`;
     st.shake *= Math.exp(-dt * 12); st.kick *= Math.exp(-dt * 6); st.ts = VS.on ? VS.ts : L.ts; if (!draw) return;
+    st.hold = B.show && !st.menu && G.server === 0 && (R.phase === 'serve' || (R.phase === 'toss' && B.v.y > 2.3)); st.fhold = B.show && !st.menu && G.server === 1 && (R.phase === 'serve' || ((R.phase === 'fserve' || R.phase === 'ftoss') && B.v.y > 2.2));
     // the rival's hit lands where they really struck it; the picture glides there instead of jumping
     if (G.off) { G.off = mul(G.off, Math.exp(-dt * 15)); if (len(G.off) < .004) G.off = null; } st.ball = G.off ? { ...B, p: add(B.p, G.off) } : B;
     if (S.two && VS.on && !st.menu) { const me_ = { st, foe: { hand: foe.hand, q: fq, x: foe.x, z: foe.z, f: foe.f } }, them = other(st, G.control === 'touch' ? me.f : 0, foe.hand, fq, foe.f, st.ball); halves(); if (VS.host) S.pair(me_, them, dt, T0, 0); else S.pair(them, me_, dt, T0, 1); return; }
-    S.foeBall = B.show && !st.menu && G.server === 1 && (R.phase === 'serve' || (R.phase === 'fserve' && B.v.y > 2.2)) ? B.p : null; const h = foe.hand; S.poseFoe(new TH.Vector3(h.x, h.y, h.z), fq, foe.x, foe.z, foe.f, B.show ? B.p : V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0);
+    const h = foe.hand; S.foeBall = st.fhold ? B.p : null; S.poseFoe(new TH.Vector3(h.x, h.y, h.z), fq, foe.x, foe.z, foe.f, B.show ? B.p : V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0);
   };
   function loop(t) { if (G.stop) return; requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; G.tick(dt);
     if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .0225 && !G.capped) { if (S.slower()) { slow = .016; frames = -10; } else if (frames > 200) { G.capped = true; if (slow > .0315 && slow < .0355) S.best(); } } } }
-  Object.assign(G, { layout, tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l });
+  Object.assign(G, { layout, tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l, setAssist: a => assist = a, isBare: bare });
 
   async function boot() { await People.load(); S.init(cv); pickTone(tone); $('load').remove(); if (SEAT) { drawScore(); seatUp(); requestAnimationFrame(loop); return; } const ask = new URLSearchParams(location.search), pc = ask.get('play'), sc = ask.get('screen'), ok = c => /^[a-z0-9]{4,12}$/.test(c || ''); drawScore(); menu(); layout(); requestAnimationFrame(loop); const on = ask.get('on'); if (SITE && ask.has('tv')) beScreen(''); else if (SITE && ok(on)) { enter(on); room.presence({ role: 'solo' }); G.onTV = true; show('on'); } else if (SITE && ok(sc)) beScreen(sc); else if (SITE && ok(pc)) { G.guest = true; enter(pc); room.presence({ role: 'guest' }); $('inv').hidden = true; $('frh').textContent = 'You’re invited'; $('fr').querySelector('p').textContent = 'Someone wants to play table tennis with you. Pick how you’ll swing and the match starts.'; show('fr'); } }
   try { const f = document.fonts ? Promise.race([document.fonts.load('800 60px "Saira Condensed"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(); f.catch(() => {}).then(() => { boot().catch(e => { $('oops').hidden = false; console.error(e); }); }); } catch (e) { boot(); }
