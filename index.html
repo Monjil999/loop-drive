@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Loop Drive</title>
+<meta name="description" content="3D table tennis where your phone is the paddle. Send a link and play a friend.">
+<meta property="og:title" content="Loop Drive"><meta property="og:description" content="3D table tennis. Your phone is the paddle.">
+<meta name="claude:search" content="Loop Drive is a realistic 3D table tennis (ping pong) game where the phone is the paddle. Swing, brush and tilt the phone to hit drives, loops, chops and serves against a computer opponent in an arena, with real spin, bounce and net physics. First to 11, three difficulty levels, a practice mode, a two-player mode on two phones or split screen, a touch mode, and a TV mode where a big screen shows the match and the phone is the paddle.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;700;800&family=Saira:wght@500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--red:#e8372c;--blue:#1d5fc4;--ink:#fff;--deep:#08142c;--num:"Saira Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:500 16px/1.45 Saira,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button,.btn{font:700 21px/1 var(--num);color:inherit;border:0;border-radius:8px;min-height:56px;padding:0 20px;background:rgba(255,255,255,.14);cursor:pointer;touch-action:manipulation}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}button:active{transform:translateY(1px)}
+.main{background:var(--red);width:100%;font-size:24px;min-height:62px}.main:disabled{opacity:.7}
+h1,h2{font-family:var(--num);font-weight:800;line-height:.88}h1{font-size:clamp(68px,21vw,120px)}h2{font-size:clamp(46px,13vw,76px)}
+.scr{position:fixed;inset:0;z-index:4;display:flex;flex-direction:column;justify-content:safe flex-end;padding:20px 20px 28px;overflow-y:auto;background:linear-gradient(rgba(8,20,44,0) 28%,rgba(8,20,44,.8) 58%,rgba(8,20,44,.97) 82%)}
+.scr>*{width:100%;max-width:460px;margin-inline:auto;flex:none}.scr p{margin:12px auto 16px;max-width:460px}.row{display:flex;gap:10px;margin-top:10px}.row>*{flex:1;font-size:19px;padding:0 8px}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition:none!important}}
+</style></head><body>
+<canvas id="c" aria-label="Table tennis match"></canvas>
+<style>
+#levels{display:flex;gap:6px;background:rgba(255,255,255,.12);border-radius:10px;padding:5px;margin-top:14px}#levels button{flex:1;min-height:46px;background:none;border-radius:6px}#levels [aria-pressed=true]{background:#fff;color:var(--deep)}#ld{margin:8px auto 14px!important}
+#tones{display:flex;align-items:center;gap:10px;margin-top:14px}#tones button{flex:none;width:44px;min-height:44px;border-radius:50%;padding:0;border:3px solid transparent;background-clip:padding-box}#tones button[aria-pressed=true]{border-color:#fff}.lab{font:600 17px/1 var(--num);opacity:.85;margin-top:14px}
+</style>
+<section class="scr" id="menu">
+<h1>Loop <br>Drive</h1>
+<p>Swing slow and the ball floats. Swing hard and it flies. Brush up for topspin, chop down for backspin, cut across for sidespin.</p>
+<div id="levels" role="group" aria-label="Difficulty"><button data-l="easy">Easy</button><button data-l="club">Club</button><button data-l="pro">Pro</button></div>
+<p id="ld"></p>
+<button class="main" id="go">Play with phone motion</button>
+<div class="row"><button id="touch">Play by touch</button><button id="friend">Two players</button><button id="tvb">On a TV</button></div>
+<div class="row"><button id="prac">Practice: touch</button><button id="pracm">Practice: motion</button></div>
+<div class="lab">Your skin tone</div><div id="tones" role="group" aria-label="Your skin tone"></div>
+</section>
+<style>#calib{justify-content:center;text-align:center;background:rgba(8,20,44,.82)}#calib .bar{height:12px;border-radius:6px;background:rgba(255,255,255,.2);overflow:hidden;margin:22px auto}#cb{height:100%;width:0;background:var(--red)}#calib svg{height:min(34vh,260px);margin-bottom:18px}</style>
+<section class="scr" id="calib" hidden>
+<svg viewBox="0 0 200 220" aria-hidden="true"><rect x="62" y="10" width="76" height="150" rx="13" fill="#1d5fc4" stroke="#fff" stroke-width="5"/><rect x="72" y="24" width="56" height="116" rx="4" fill="#08142c"/><path d="M100 60v44M100 60l-13 14M100 60l13 14" stroke="#e8372c" stroke-width="7" fill="none" stroke-linecap="round"/><path d="M54 132c0-10 14-10 16 0v14h60v-32c3-10 17-9 17 2v44c0 26-16 34-16 50H78c0-18-24-26-24-52z" fill="#c98d66"/></svg>
+<h2 id="ct">Hold it still</h2>
+<p>Grip one end of the phone like a handle, screen facing you and its back toward the table or TV. Upright or sideways both work. Hold on tight and clear some space around you.</p>
+<div class="bar"><div id="cb"></div></div>
+<button id="ctouch">Play by touch instead</button>
+</section>
+<style>#tv ol,#mir ol{margin:12px auto 18px;padding-left:22px}#tv li,#mir li{margin:7px 0}#tvs:empty{display:none}#pad{justify-content:center;text-align:center;background:var(--blue)}#pscore{font:800 clamp(80px,26vw,150px)/1 var(--num)}#pcue{font:700 34px/1.1 var(--num);margin:14px auto 40px}#tvwait{justify-content:center;text-align:center;background:rgba(8,20,44,.6)}#tvwait p{font-size:clamp(17px,1.7vw,26px)}</style>
+<section class="scr" id="mir" hidden><h2>Play on a TV</h2><p><b>Best:</b> on the TV’s browser, a laptop or an iPad, open <b id="tvu"></b> and scan the code it shows. Fills the TV, phone held any way.</p><p><b>Or mirror your iPhone:</b> swipe down from the top right, tap Screen Mirroring, pick your TV, then tap the button.</p><button class="main" id="mgo">Start in TV view</button><div class="row"><button id="mb2">Back</button><button id="mtv">Use another screen</button></div></section>
+<section class="scr" id="tv" hidden><h2>TV with a browser</h2><ol><li>On the TV, open this same link in a web browser. A laptop plugged into the TV works well. Choose “TV: one player” or “TV: two players”.</li><li>On your iPhone, open the link in Safari and choose “This is my paddle”.</li><li>For one player, sign in to the same Claude account on both. For two, the TV splits down the middle and each phone is one paddle.</li></ol><p id="tvs" role="status"></p><button class="main" id="tvpad">This is my paddle</button><div class="row"><button id="tvscreen">TV: one player</button><button id="tvtwo">TV: two players</button></div><div class="row"><button id="tvback">Back</button></div></section>
+<section class="scr" id="fr" hidden><h2 id="frh">Two players</h2><p>Each player opens this game on their own phone, signed in to claude.ai, and taps “Two players”. You both see your own end of the table. Each player keeps their own difficulty, so a beginner can play on Easy against someone on Pro.</p><div id="inv" hidden><div class="qr" id="inq"></div><a class="lk" id="inu" href="#"></a><button class="main" id="ins">Send the link</button></div><div class="row"><button id="frt">Join by touch</button><button id="frm">Join with motion</button></div><div class="row"><button id="frb">Back</button></div></section>
+<section class="scr" id="fwait" hidden><h2>Waiting</h2><p id="fw" role="status"></p><button class="main" id="fws" hidden>Send the link again</button><div class="row"><button id="fwb">Cancel</button></div></section>
+<style>#turn{background:rgba(8,20,44,.93);justify-content:safe center}#turn ol{margin:8px auto 14px;padding-left:22px}#turn li{margin:5px 0}#turn h3{font:700 23px/1.1 var(--num);margin-top:14px}#on h2{margin-bottom:8px}#swatch{text-align:center;justify-content:center;background:rgba(8,20,44,.78)}#swq{width:min(46vh,420px)!important}#sws{font-weight:700}</style>
+<section class="scr" id="turn" hidden><h2>Fill the TV</h2><p>The TV copies your iPhone’s screen shape, so the screen has to be sideways. Do either one and the game carries on by itself.</p><h3>Keep holding it upright</h3><ol><li>Settings, Accessibility, Touch: turn on AssistiveTouch. A floating dot appears. You only do this once.</li><li>Tap the dot, then Device, Rotate Screen, Right.</li></ol><h3>Or turn the phone</h3><p>Portrait Orientation Lock has to be off in Control Center.</p><div class="row"><button id="tskip">Stay in phone view</button></div></section>
+<section class="scr" id="on" hidden><h2>You’re on the TV</h2><p id="onh">Hold the phone however you like and watch the big screen.</p><div id="ont"><button class="main" id="on1">One player</button><div class="row"><button id="on2">Two players</button></div></div><div id="onc" hidden><button class="main" id="onm">Swing the phone</button><div class="row"><button id="onf">Play by touch</button></div></div></section>
+<section class="scr" id="scr2" hidden><h2>Another screen</h2><p>Open this link on anything connected to the TV: its web browser, a laptop, or an iPad you mirror sideways. It shows your match full width, and your phone stays in your hand however you like.</p><div class="qr" id="scq"></div><a class="lk" id="scu" href="#"></a><button class="main" id="scs">Send the link</button><div class="row"><button id="scb">Done</button></div></section>
+<section class="scr" id="swatch" hidden><h2 id="swh">Screen ready</h2><div class="qr" id="swq" hidden></div><p id="swp">Start a match on your phone and it shows up here.</p><p id="swu"></p><p id="sws" role="status"></p></section>
+<section class="scr" id="swait" hidden><h2>Two paddles</h2><p id="sp1"></p><p id="sp2"></p><p>On each phone, open this game in Safari or Chrome, tap “On a TV”, “Two paddles, one TV”, then “This is my paddle”.</p><div class="row"><button id="swb">Back</button></div></section>
+<section class="scr" id="tvwait" hidden><h2>Waiting for your phone</h2><p>Open this game in Safari on your iPhone, tap “On a TV”, “Two paddles, one TV”, then “This is my paddle”.</p><div class="row"><button id="twback">Back</button></div></section>
+<section class="scr" id="pad" hidden><div id="pwho"></div><div id="pscore">0 – 0</div><div id="pcue">Look at the TV</div><p>Flick up to toss the ball, then swing. Tapping also works.</p><button id="pre">Re-center</button></section>
+<section class="scr" id="nomo" hidden>
+<h2>Motion is blocked here</h2>
+<p>The Claude app doesn’t pass motion to games. Open this link in Safari or Chrome on your phone, signed in to claude.ai, and choose Allow when it asks.</p>
+<p><a id="link" href="#" style="color:#fff;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text"></a></p>
+<button class="main" id="copy">Copy link</button>
+<div class="row"><button id="nt">Play by touch</button><button id="nb">Back</button></div>
+</section>
+<section class="scr" id="paused" hidden><h2>Paused</h2><p>Paddle pointing the wrong way? Re-center it.</p><button class="main" id="resume">Resume</button><div class="row"><button id="pr">Re-center</button><button id="pm">Menu</button></div></section>
+<section class="scr" id="over" hidden><h2 id="ot"></h2><h1 id="os"></h1><p id="ob"></p><button class="main" id="again">Play again</button><div class="row"><button id="om">Menu</button></div></section>
+<style>
+#hud{position:fixed;inset:0;z-index:3;pointer-events:none}#hud button{pointer-events:auto;min-height:44px;font-size:18px;padding:0 14px;background:rgba(8,20,44,.72)}
+#sb{position:absolute;left:12px;top:12px;display:flex;gap:4px;font:700 20px/1 var(--num)}#sb>div{display:flex;align-items:center;background:rgba(8,20,44,.86);height:40px;border-left:5px solid var(--red)}#sb #p1{border-color:#4a92ff}#sb span{padding:0 6px 0 9px}#sb i{width:8px;height:8px;border-radius:50%;background:#fff;margin-right:7px;visibility:hidden}#sb .srv i{visibility:visible}#sb b{width:36px;text-align:center;font-size:25px;font-weight:800;background:#fff;color:var(--deep);line-height:40px;font-variant-numeric:tabular-nums}#lvl{display:none}
+#tr{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+#msg{position:absolute;left:0;right:0;top:44%;text-align:center;opacity:0;text-shadow:0 2px 14px rgba(0,0,0,.6)}#ma{font:800 clamp(44px,13vw,80px)/.95 var(--num)}#mb{font-weight:600;font-size:18px}#msg.go{animation:pop 1.7s both}@keyframes pop{0%{opacity:0;transform:scale(.86)}10%,78%{opacity:1;transform:none}100%{opacity:0}}
+#cue{position:absolute;left:0;right:0;bottom:47%;padding:0 20px;text-align:center;font:700 26px/1.1 var(--num);text-shadow:0 2px 10px rgba(0,0,0,.8)}
+#shot{position:absolute;right:12px;bottom:20px;background:rgba(8,20,44,.86);border-left:6px solid var(--red);padding:8px 16px;white-space:nowrap;opacity:0;transition:opacity .2s}#shot.on{opacity:1}#kind{font:800 25px/1 var(--num)}#nums{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#wrist{position:absolute;left:14px;bottom:max(18px,3%);width:112px;height:112px;border-radius:50%;background:rgba(8,20,44,.6);border:2px solid rgba(255,255,255,.35);pointer-events:auto;touch-action:none}#wrist span{position:absolute;font:600 13px/1 var(--num);left:0;right:0;text-align:center;opacity:.9}#wrist span:nth-of-type(1){top:9px}#wrist span:nth-of-type(2){bottom:9px}#wk{position:absolute;left:33px;top:33px;width:42px;height:42px;border-radius:50%;background:var(--red);display:block}#wl{position:absolute;left:0;right:0;top:-20px;text-align:center;font:600 15px/1 var(--num);text-shadow:0 1px 5px #000}
+#load{position:fixed;inset:0;z-index:8;display:grid;place-items:center;background:var(--deep);font:800 40px/1 var(--num)}
+#sv{font-size:14px;font-weight:600;margin-top:4px}#sbar{height:7px;border-radius:4px;background:rgba(255,255,255,.2);margin-top:4px;overflow:hidden}#sb2{height:100%;background:var(--red)}#inc{position:absolute;left:12px;top:60px;font:700 19px/1 var(--num);background:rgba(8,20,44,.86);padding:9px 12px;border-left:5px solid #fff}#inc:empty{display:none}#inc.T{border-color:#ff7a1a}#inc.B{border-color:#d95cff}#inc.S{border-color:#3fe08a}
+.tv #sb,.tv #inc,.tv #shot{zoom:1.7}
+.wide .scr{padding-block:14px}.wide .scr h1 br{display:none}.wide #wrist{bottom:14px}.wide #msg{top:30%}.wide #cue{bottom:12%}
+.low h1{font-size:46px}.low h2{font-size:40px}.low #menu p{margin:6px auto}.low #menu .row{margin-top:6px}.low #tones,.low .lab{margin-top:8px}.low .scr p{margin:8px auto 10px}.low .scr{justify-content:safe center}.low #calib svg{height:90px;margin-bottom:8px}
+.seat #shot{zoom:.95;bottom:auto;top:150px;right:10px}.seat #sb,.seat #inc{zoom:1.25}.seat #pm,.seat #om,.seat #pr{display:none}#halves{position:fixed;inset:0;z-index:3;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#fff}#halves iframe{border:0;width:100%;height:100%;display:block}#pwho{font:700 26px/1 var(--num);margin-bottom:10px}#swait{background:rgba(8,20,44,.86);justify-content:center;text-align:center}#swait p{font-size:clamp(17px,1.6vw,26px)}#sp1,#sp2{font-weight:600}
+.tvv #sb{zoom:1.35}.tvv #inc{zoom:1.2;top:62px}.tvv #shot{zoom:1.15}.tvv #ma{font-size:72px}.tvv #cue{font-size:30px;bottom:auto;top:36%}.tvv #tr{flex-direction:row}.tvv #tr button{opacity:.55;font-size:15px;min-height:44px}
+body.rot{position:fixed;left:0;top:0;transform-origin:0 0;transform:rotate(90deg) translateY(-100%);overflow:hidden}
+#h1,#h2,#mid{display:none}.two #h1,.two #h2{display:block;position:absolute;top:64px;width:50%;text-align:center;font:700 24px/1 var(--num);text-shadow:0 2px 8px #000}.two #h1{left:0}.two #h2{left:50%}.two #mid{display:block;position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:#fff}.two #sb{left:50%;transform:translateX(-50%)}.two #cue,.two #inc,.two #shot{display:none}.two #msg{top:38%}
+.screen #sb{zoom:1.6}.screen #ma{font-size:clamp(48px,9vw,120px)}.screen #mb{font-size:26px}.screen #h1,.screen #h2{top:104px;font-size:34px}.screen #inc{zoom:1.5}.screen #cue{font-size:44px}.screen #tr{opacity:.7}
+.qr{width:min(46vw,190px)!important;aspect-ratio:1;background:#fff;border-radius:10px;padding:6px;margin:4px auto 10px}.qr svg{display:block;width:100%;height:100%}.lk{display:block;text-align:center;color:#fff;font-weight:600;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;margin-bottom:12px}.low .qr{width:110px!important}
+.low.tvv #inc{zoom:.9;top:78px}.low.two #sb{zoom:1}.low.two #h1,.low.two #h2{top:auto;bottom:10px;font-size:20px}.low.two #tr{gap:4px}.low.two #tr button{padding:0 9px;font-size:14px}.low.two #wrist{zoom:.8}.low #tr{flex-direction:row}
+#oops{position:fixed;inset:auto 12px 12px;z-index:9;background:#7a1020;border-radius:8px;padding:14px}
+</style>
+<div id="hud" hidden><div id="mid"></div><div id="h1"></div><div id="h2"></div>
+<div id="sb"><div id="p0"><span>You</span><i></i><b id="s0">0</b></div><div id="p1"><span>Kai</span><i></i><b id="s1">0</b></div></div><div id="lvl"></div>
+<div id="tr"><button id="pause">Pause</button><button id="re">Re-center</button><button id="tvw">TV view</button><button id="tw2" hidden>2 views</button></div>
+<div id="msg" role="status"><div id="ma"></div><div id="mb"></div></div>
+<div id="wrist" aria-label="Wrist: drag up for topspin, down for backspin, sideways to turn the blade"><div id="wl">Wrist</div><span>Topspin</span><span>Backspin</span><i id="wk"></i></div>
+<div id="cue"></div><div id="shot"><div id="kind"></div><div id="nums"></div><div id="sv"></div><div id="sbar"><div id="sb2"></div></div></div>
+<div id="inc"></div>
+</div>
+<div id="halves" hidden></div>
+<div id="load">Warming up…</div>
+<div id="oops" hidden>This browser couldn’t start 3D graphics. Try the latest Safari or Chrome.</div>
+<script src="three.min.js"></script><script src="physics.js"></script><script src="body-data.js"></script><script src="people.js"></script><script src="scene.js"></script><script src="qrcode.js"></script><script src="peerjs.min.js"></script><script src="net.js"></script><script src="game.js"></script>
+</body></html>
