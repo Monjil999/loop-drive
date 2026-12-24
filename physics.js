@@ -61,18 +61,29 @@
         return 'net';
       }
     }
-    if (p.y - T.r <= T.y && o.y - T.r >= T.y - .03 && b.v.y < 0 && Math.abs(p.x) <= T.hw + .008 && Math.abs(p.z) <= T.hl + .008) {
-      p.y = T.y + T.r;
-      const c = contact(b.v, b.w, V(0, 1, 0), V(), .943 - .0115 * Math.min(12, -b.v.y), .25, 0);
-      b.v = c.v; b.w = c.w;
+    if (b.v.y < 0 && p.y - T.r <= T.y && o.y - T.r >= T.y - .03 && Math.abs(p.x) <= T.hw && Math.abs(p.z) <= T.hl) {
+      // back up to the instant it touched, bounce there, and spend the rest of the step on the way up
+      const top = T.y + T.r, f = o.y > top ? clamp((o.y - top) / (o.y - p.y), 0, 1) : 0, left = (1 - f) * dt, vi = lerp(v0, b.v, f);
+      const c = contact(vi, b.w, V(0, 1, 0), V(), .943 - .0115 * Math.min(12, -vi.y), .25, 0);
+      b.v = c.v; b.w = c.w; p.x = o.x + (p.x - o.x) * f + c.v.x * left; p.z = o.z + (p.z - o.z) * f + c.v.z * left; p.y = top + Math.max(0, c.v.y * left - G * left * left / 2); b.v.y -= G * left;
       return 'table';
     }
+    // edges: the ball meets a line, not a plane, so it kicks out sideways. Clipping the top edge is a good ball; the side is not
+    if (p.y < T.y + T.r && p.y > T.y - .045 && Math.abs(p.x) < T.hw + T.r && Math.abs(p.z) < T.hl + T.r) {
+      const q = V(clamp(p.x, -T.hw, T.hw), clamp(p.y, T.y - .025, T.y), clamp(p.z, -T.hl, T.hl)), d = add(p, q, -1), l = len(d);
+      if (l > 1e-5 && l < T.r && d.y > -.2 * l && dot(d, b.v) < 0 && (Math.abs(p.x) > T.hw || b.v.z * p.z > 0)) {   // a stroke lifted from behind your own end line gets a free path over it
+        const n = mul(d, 1 / l), c = contact(b.v, b.w, n, V(), .8, .25, 0), good = p.y > T.y && b.v.y < 0; b.v = c.v; b.w = c.w; b.p = add(q, n, T.r + 1e-4); return good ? 'table' : 'side'; }
+    }
+    // net posts
+    if (Math.abs(p.z) < T.r + .01 && p.y < T.y + T.net + T.r && p.y > T.y - .06) for (const s of [-1, 1]) { const d = V(p.x - s * .915, 0, p.z), l = len(d); if (l < T.r + .009 && dot(d, b.v) < 0 && l > 1e-5) { const n = mul(d, 1 / l), c = contact(b.v, b.w, n, V(), .6, .2, 0); b.v = c.v; b.w = c.w; b.p = add(V(s * .915, p.y, 0), n, T.r + .0095); return 'side'; } }
     if (p.y < T.r && b.v.y < 0) {
       p.y = T.r;
-      const c = contact(b.v, b.w, V(0, 1, 0), V(), .72, .4, 0);
+      const c = contact(b.v, b.w, V(0, 1, 0), V(), -b.v.y < .25 ? 0 : .72, .4, 0);
       b.v = c.v; b.w = c.w;
       return 'floor';
     }
+    // boards round the court
+    if (p.y < .74) { if (p.z < -5.65 && b.v.z < 0) { p.z = -5.65; const c = contact(b.v, b.w, V(0, 0, 1), V(), .45, .3, 0); b.v = c.v; b.w = c.w; return 'board'; } if (Math.abs(p.x) > 4.45 && Math.abs(p.x) < 4.6 && b.v.x * p.x > 0) { const s = Math.sign(p.x); p.x = s * 4.45; const c = contact(b.v, b.w, V(-s, 0, 0), V(), .45, .3, 0); b.v = c.v; b.w = c.w; return 'board'; } }
     return null;
   }
 

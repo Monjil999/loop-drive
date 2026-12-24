@@ -5,7 +5,7 @@
   const tail = [], headP = [];
   C.load = async function () {
     const img = u => new Promise((ok, no) => new TH.TextureLoader().load(u, ok, undefined, no));
-    const [j, b, t, m] = await Promise.all([fetch('body.json').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg'), img('skinb.jpg')]);
+    const [j, b, t, m] = await Promise.all([fetch('body.json?v=8').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=8'), img('skinb.jpg?v=8')]);
     info = j; bin = b; window.BODY_BIN = null; tex = t; bump = m; tex.colorSpace = TH.SRGBColorSpace; tex.anisotropy = 8;
     info.bones.forEach((b, i) => { ID[b.n] = i; headP[i] = v(...b.h); tail[i] = v(...b.t); });
     for (const k in info.mesh) {
@@ -24,19 +24,24 @@
   const canvas = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new TH.CanvasTexture(c); t.wrapS = t.wrapT = TH.RepeatWrapping; t.anisotropy = 4; return t; };
   C.TONES = ['#f0c4a4', '#dca079', '#bd7d55', '#8e5637', '#5d3724'];
   // skin: light bleeds a little past the shadow line, redder in the dark side
-  C.skin = tone => { const m = new TH.MeshPhysicalMaterial({ map: tex, color: tone, roughness: .56, bumpMap: bump, bumpScale: .6, sheen: .12, sheenRoughness: .5, sheenColor: new TH.Color(0xffb199), specularIntensity: .45, envMapIntensity: .5 }); soft(m, 'vec3(.34,.14,.09)'); return m; };
+  C.skin = tone => { const m = new TH.MeshPhysicalMaterial({ map: tex, color: tone, roughness: .5, vertexColors: true, bumpMap: bump, bumpScale: .9, sheen: .16, sheenRoughness: .45, sheenColor: new TH.Color(0xffd0bd), specularIntensity: .5, envMapIntensity: .7 }); soft(m, 'vec3(.34,.14,.09)'); return m; };
   function soft(m, tint) { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
       reflectedLight.directDiffuse += diffuseColor.rgb * ${tint} * .55 * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), 1.5);
-      reflectedLight.indirectDiffuse += diffuseColor.rgb * ${tint} * .35;`); }; }
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * ${tint} * .16;`); }; }
   const knit = canvas(64, 64, (g, w, h) => { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { g.fillStyle = (x + y) % 2 ? '#9a9a9a' : '#5f5f5f'; g.beginPath(); g.ellipse(x * 4 + 2, y * 4 + 2, 1.7, 1.2, 0, 0, 7); g.fill(); } });
-  const cloth = (o) => { const b = knit.clone(); b.repeat.set(26, 26); b.needsUpdate = true; return new TH.MeshPhysicalMaterial({ roughness: .82, sheen: .5, sheenRoughness: .6, sheenColor: new TH.Color(0x8fa8cc), bumpMap: b, bumpScale: .35, side: TH.DoubleSide, envMapIntensity: .6, ...o }); };
+  // cloth: woven, a little fuzzy at the edges, and loose parts swing after the body (aLoose says how loose)
+  C.sway = { value: v() }; C.flap = { value: 0 };
+  const cloth = (o, loose) => { const b = knit.clone(); b.repeat.set(26, 26); b.needsUpdate = true; const m = new TH.MeshPhysicalMaterial({ roughness: .84, sheen: .35, sheenRoughness: .55, sheenColor: new TH.Color(0xaab4c4), bumpMap: b, bumpScale: .45, side: TH.DoubleSide, envMapIntensity: .55, ...o });
+    if (loose) m.onBeforeCompile = s => { s.uniforms.uSway = C.sway; s.uniforms.uFlap = C.flap; s.vertexShader = 'uniform vec3 uSway; uniform float uFlap; attribute float aLoose;\n' + s.vertexShader.replace('#include <skinning_vertex>', '#include <skinning_vertex>\n { float a = sin(position.x * 23. + position.y * 17. + uFlap * 7.) * .5 + sin(position.z * 31. - uFlap * 5.) * .5; transformed += uSway * aLoose * (1. + .45 * a) + objectNormal * length(uSway) * aLoose * a * .28; }'); }; return m; };
+  function loosen(g, f) { const p = g.attributes.position, a = new Float32Array(p.count); for (let i = 0; i < p.count; i++) a[i] = f(Math.abs(p.getX(i)), p.getY(i)); g.setAttribute('aLoose', new TH.BufferAttribute(a, 1)); return g; }
+  const ramp = (x, a, b) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
   function shirtMat(base, a, b, no) {     // colour bands painted from the rest-pose position
     const d = info.mesh.shirt, W = 1024, H = 1024, x = p => (p + .5) * W, y = p => (1.65 - p) / .75 * H;
     const t = canvas(W, H, g => { g.fillStyle = base; g.fillRect(0, 0, W, H); const band = (c, y0, y1, dip) => { g.fillStyle = c; g.beginPath(); g.moveTo(0, y(y0)); g.lineTo(W / 2, y(y0 - dip)); g.lineTo(W, y(y0)); g.lineTo(W, y(y1)); g.lineTo(W / 2, y(y1 - dip)); g.lineTo(0, y(y1)); g.fill(); };
       band(a, 1.315, 0.7, .05); band(b, 1.33, 1.315, .05); for (let i = 0; i < 5; i++) { g.globalAlpha = .5 - i * .09; band(b, 1.29 - i * .022, 1.283 - i * .022, .05); } g.globalAlpha = 1;
       g.fillStyle = '#fff'; g.font = '800 62px "Saira Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.fillText(no, x(0), y(1.2)); });
     C.shirtName = n => { const g = t.image.getContext('2d'); g.fillStyle = a; g.fillRect(x(0) - 150, y(1.2) - 50, 300, 58); g.fillStyle = '#fff'; g.font = '800 62px "Saira Condensed","Arial Narrow",sans-serif'; g.textAlign = 'center'; g.fillText(n, x(0), y(1.2)); t.needsUpdate = true; };
-    t.colorSpace = TH.SRGBColorSpace; t.repeat.set(1, 1); t.wrapS = t.wrapT = TH.ClampToEdgeWrapping; const m = cloth({ map: t }), g = geo.shirt.clone(), u = geo.shirt.attributes.uv, n = new Float32Array(u.count * 2);
+    t.colorSpace = TH.SRGBColorSpace; t.repeat.set(1, 1); t.wrapS = t.wrapT = TH.ClampToEdgeWrapping; const m = cloth({ map: t, vertexColors: true }, true), g = loosen(geo.shirt.clone(), (x, y) => Math.max(ramp(1.30 - y, .02, .42) * (x < .26 ? 1 : 0), ramp(x, .24, .36) * .55)), u = geo.shirt.attributes.uv, n = new Float32Array(u.count * 2);
     for (let i = 0; i < u.count; i++) { n[i * 2] = u.getX(i) + .5; n[i * 2 + 1] = 1 - (1.65 - u.getY(i)) / .75; } g.setAttribute('uv', new TH.BufferAttribute(n, 2)); return { m, g };
   }
   const hairTex = () => canvas(256, 256, (g, w, h) => { g.fillStyle = '#777'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const k = Math.random() * 255 | 0; g.strokeStyle = `rgba(${k},${k},${k},.5)`; g.lineWidth = .6 + Math.random() * 1.6; const x = Math.random() * w; g.beginPath(); g.moveTo(x, -5); g.bezierCurveTo(x + 9, h * .3, x - 9, h * .7, x + (Math.random() - .5) * 14, h + 5); g.stroke(); } });
@@ -92,9 +97,16 @@
   C.player = function (tone) {       // the arm you see
     const skin = C.skin(tone), sl = cloth({ color: 0x142c58 }); const r = new Rig([[geo.arm, skin], [geo.sleeve, sl]]); r.skin = skin; r.cloth = sl; C.grip(r); return r;
   };
+  // short hair: thin layers above the scalp, each keeping only the strands long enough to reach it
+  function fuzz() {
+    const N = 9, out = []; for (let k = 0; k < N; k++) { const h = (k + 1) / N, m = new TH.MeshStandardMaterial({ color: new TH.Color(0x130d09).lerp(new TH.Color(0x2e2017), h * h * .8), roughness: .9, envMapIntensity: .2, side: TH.DoubleSide });
+      m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vH;\n' + s.vertexShader.replace('#include <begin_vertex>', `vH = position; vec3 comb = normalize(vec3(position.x * 2.2, .35, .9)); vec3 transformed = position + objectNormal * ${(h * .0062 - .0012).toFixed(5)} + comb * ${(h * h * .0040).toFixed(5)};`);
+        s.fragmentShader = 'varying vec3 vH; float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' + s.fragmentShader.replace('#include <map_fragment>', `{ vec3 q = vH * vec3(620., 520., 260.), c = floor(q), f = fract(q) - .5; float l = hs(c), cl = .65 + .35 * sin(vH.x * 210. + sin(vH.z * 90.) * 2.) * sin(vH.z * 130.); if (l * cl < ${(h * .72).toFixed(3)} || dot(f, f) > ${(.30 * (1 - h * .75)).toFixed(3)}) discard; diffuseColor.rgb *= .6 + .8 * hs(c + 7.); }`); };
+      m.customProgramCacheKey = () => 'fuzz' + k; out.push([geo.hair, m, false]); } return out;
+  }
   C.opponent = function (tone) {
-    const skin = C.skin(tone), hm = new TH.MeshPhysicalMaterial({ color: 0x1a120d, roughness: .5, map: hairTex(), bumpMap: hairTex(), bumpScale: 3, sheen: .6, sheenRoughness: .35, sheenColor: new TH.Color(0x5b4030), envMapIntensity: .7, side: TH.DoubleSide }); hm.map.colorSpace = TH.SRGBColorSpace;
+    const skin = C.skin(tone), hm = new TH.MeshPhysicalMaterial({ color: 0x1a120d, roughness: .68, map: hairTex(), bumpMap: hairTex(), bumpScale: 3, vertexColors: true, sheen: .25, sheenRoughness: .5, sheenColor: new TH.Color(0x3a2a20), envMapIntensity: .4, side: TH.DoubleSide }); hm.map.colorSpace = TH.SRGBColorSpace;
     const S = shirtMat('#e9edf2', '#17458f', '#e23a2e', 'KAI'), eye = new TH.MeshPhysicalMaterial({ map: eyeTex(), roughness: .12, clearcoat: 1, clearcoatRoughness: .05, vertexColors: true });
-    const r = new Rig([[geo.skin, skin], [S.g, S.m], [geo.shorts, cloth({ color: 0x131b30 })], [geo.sock, cloth({ color: 0xf2f2f0 })], [geo.shoe, new TH.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .15 })], [geo.hair, hm], [geo.eyel, eye, false], [geo.eyer, eye, false]]); C.grip(r); C.relax(r, '.L'); return r;
+    const r = new Rig([[geo.skin, skin], [S.g, S.m], [loosen(geo.shorts.clone(), (x, y) => ramp(1.0 - y, .08, .42) * .8), cloth({ color: 0x1b2440, vertexColors: true }, true)], [geo.sock, cloth({ color: 0xe9e9e6, vertexColors: true })], [geo.shoe, new TH.MeshPhysicalMaterial({ vertexColors: true, roughness: .5, clearcoat: .15 })], [geo.hair, hm], [geo.eyel, eye, false], [geo.eyer, eye, false], ...fuzz()]); C.grip(r); C.relax(r, '.L'); return r;
   };
 })();

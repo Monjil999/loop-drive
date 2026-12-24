@@ -256,6 +256,7 @@
       if (e === 'table') onBounce();
       else if (e === 'net') { R.netted = true; S.netKick(B.p.x, (R.last === 0 ? -1 : 1) * (.03 + len(B.v) * .05)); tock(240, .2, .09, .8); R.pred = null; }
       else if (e === 'cord') { R.cord = true; S.netKick(B.p.x, -.025); tock(420, .22, .06, .7); R.fresh = true; }
+      else if (e === 'side') { tock(760, .22, .05, .5, B.p.x); R.fresh = true; } else if (e === 'board') tock(180, .16, .08, .8, B.p.x);
       else if (e === 'floor') { tock(520, .12, .05, .2, B.p.x); if (R.phase === 'rally') onOut(); else if (R.phase === 'dead') B.v.y *= .9; }
       if (R.fresh && R.phase === 'rally') { R.fresh = false; R.netted = false; R.pred = null; const side = R.last === 1 ? 1 : -1; if (!R.own) { R.pred = P.predict(B, side, R.bounces); if (side < 0) planFoe(); } else R.need = true; }
       if (R.need && !R.own && R.phase === 'rally') { R.need = false; const side = R.last === 1 ? 1 : -1; R.pred = P.predict(B, side, 0); if (side < 0) planFoe(); }
@@ -522,10 +523,10 @@
     // the rival's hit lands where they really struck it; the picture glides there instead of jumping
     if (G.off) { G.off = mul(G.off, Math.exp(-dt * 15)); if (len(G.off) < .004) G.off = null; } st.ball = G.off ? { ...B, p: add(B.p, G.off) } : B;
     if (S.two && VS.on && !st.menu) { const me_ = { st, foe: { hand: foe.hand, q: fq, x: foe.x, z: foe.z, f: foe.f } }, them = other(st, G.control === 'touch' ? me.f : 0, foe.hand, fq, foe.f, st.ball); halves(); if (VS.host) S.pair(me_, them, dt, T0, 0); else S.pair(them, me_, dt, T0, 1); return; }
-    const h = foe.hand; S.poseFoe(new TH.Vector3(h.x, h.y, h.z), fq, foe.x, foe.z, foe.f, B.show ? B.p : V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0);
+    S.foeBall = B.show && !st.menu && G.server === 1 && (R.phase === 'serve' || (R.phase === 'fserve' && B.v.y > 2.2)) ? B.p : null; const h = foe.hand; S.poseFoe(new TH.Vector3(h.x, h.y, h.z), fq, foe.x, foe.z, foe.f, B.show ? B.p : V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0);
   };
   function loop(t) { if (G.stop) return; requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; G.tick(dt);
-    if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .024 && (S.pr || 2) > 1.05) { S.pr = Math.max(1, (S.pr || 2) - .35); slow = .016; frames = 0; S.resize(); } } }
+    if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .0225 && !G.capped) { if (S.slower()) { slow = .016; frames = -10; } else if (frames > 200) { G.capped = true; if (slow > .0315 && slow < .0355) S.best(); } } } }
   Object.assign(G, { layout, tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l });
 
   async function boot() { await People.load(); S.init(cv); pickTone(tone); $('load').remove(); if (SEAT) { drawScore(); seatUp(); requestAnimationFrame(loop); return; } const ask = new URLSearchParams(location.search), pc = ask.get('play'), sc = ask.get('screen'), ok = c => /^[a-z0-9]{4,12}$/.test(c || ''); drawScore(); menu(); layout(); requestAnimationFrame(loop); const on = ask.get('on'); if (SITE && ask.has('tv')) beScreen(''); else if (SITE && ok(on)) { enter(on); room.presence({ role: 'solo' }); G.onTV = true; show('on'); } else if (SITE && ok(sc)) beScreen(sc); else if (SITE && ok(pc)) { G.guest = true; enter(pc); room.presence({ role: 'guest' }); $('inv').hidden = true; $('frh').textContent = 'You’re invited'; $('fr').querySelector('p').textContent = 'Someone wants to play table tennis with you. Pick how you’ll swing and the match starts.'; show('fr'); } }
