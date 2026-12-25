@@ -11,6 +11,13 @@
   // None is the bare truth: the paddle is where your hand is, and the ball leaves it the way the blade sends it.
   const AS = { full: { track: 1 }, semi: { track: .4 }, none: { track: 0 } }; let assist = 'full'; try { assist = localStorage.ld_assist || 'full'; } catch (e) {} if (!AS[assist]) assist = 'full'; const bare = () => assist === 'none';
   let level = 'easy', best = 0; try { level = localStorage.ld_level || 'easy'; best = +localStorage.ld_best || 0; } catch (e) {} if (!LV[level]) level = 'easy';
+  // Points to win. In a room everyone sees the same number: the latest change wins
+  let pts = [5, 0]; try { pts[0] = clamp(Math.round(+localStorage.ld_pts) || 5, 1, 21); } catch (e) {}
+  const okPts = p => num(p, 2) && p[0] >= 1 && p[0] <= 21 && p[0] % 1 === 0;
+  function drawPts() { for (const d of document.querySelectorAll('.pts')) { d.querySelector('output').textContent = pts[0]; d.querySelector('input').value = pts[0]; } }
+  function setPts(n) { pts = [clamp(Math.round(n), 1, 21), Math.max(Date.now(), pts[1] + 1)]; try { localStorage.ld_pts = pts[0]; } catch (e) {} drawPts(); if (room) sharePts(); }
+  const sharePts = () => { try { const q = room.presence({ pts }); if (q && q.catch) q.catch(() => {}); } catch (e) {} };
+  function syncPts() { if (!room) return; let ch = false; for (const p of room.peers()) { const q = !p.sameTab && p.presence && p.presence.pts; if (okPts(q) && q[1] > pts[1] && q[1] < Date.now() + 864e5) { pts = q.slice(); ch = true; } } if (ch) { drawPts(); sharePts(); } }
   const save = () => { try { localStorage.ld_level = level; localStorage.ld_assist = assist; localStorage.ld_best = best; } catch (e) {} };
 
   const G = window.LD = { mode: 'menu', control: 'touch', score: [0, 0], server: 0, first: 0, t: 0, ball: { p: V(0, .95, 1.6), v: V(), w: V(), show: false } };
@@ -156,12 +163,12 @@
   function award(who, why) {
     if (R.done || (VS.on && R.last === 0)) return; R.done = true; R.phase = 'dead'; R.wait = 1.7; if (who === 1 && R.last === 0 && R.reason) why = R.reason; if (who === 1 && R.last === 1 && me.miss) why = me.miss; me.miss = ''; S.mood = { w: who === 1 ? 1 : -1, t: 0, big: R.hits > 4 };
     if (G.practice) { const hit = R.last === 0; G.score[hit && who === 0 ? 0 : 1]++; R.wait = 1.1; say(!hit ? 'Missed it' : who === 0 ? 'On the table' : 'Off the table', !hit ? (bare() && /^Ball/.test(why) ? why : 'Swing as it reaches you') : who === 0 ? '' : why); drawScore(); return; }
-    const n = G.score.slice(); n[who]++; const [a, b] = n, m = a + b, sv = a >= 10 && b >= 10 ? (G.first + m) % 2 : (G.first + (m >> 1)) % 2;
+    const n = G.score.slice(); n[who]++; const [a, b] = n, m = a + b, sv = (G.first + (m >> 1)) % 2;
     VS.send({ k: 'pt', w: who, s: n, sv, y: why }); scored(who, why, n, sv, R.hits);
   }
   function scored(who, why, sc, sv, long) {
     R.phase = 'dead'; R.wait = 1.7; G.score = sc; if (long > best) { best = long; save(); }
-    const [a, b] = sc, over = Math.max(a, b) >= 11 && Math.abs(a - b) >= 2; cheer(who === 0 ? clamp(.35 + long * .07, 0, 1) : .22); if (VS.on && why === 'Kai missed the table') why = 'Out';
+    const [a, b] = sc, over = Math.max(a, b) >= G.to; cheer(who === 0 ? clamp(.35 + long * .07, 0, 1) : .22); if (VS.on && why === 'Kai missed the table') why = 'Out';
     G.won = who; say(S.two ? 'Player ' + S.names[who].slice(-1) + '’s point' : who === 0 ? 'Your point' : OPP() + '’s point', why + (long > 5 ? ` · ${long}-shot rally` : ''));
     if (over) { R.over = true; R.wait = 2; } else G.server = sv;
     drawScore(); cue('');
@@ -298,7 +305,7 @@
 
   /* ---------- screens ---------- */
   const show = id => { for (const s of document.querySelectorAll('.scr')) s.hidden = s.id !== id; $('hud').hidden = !!id; };
-  function startMatch() { G.practice = !!G.want; $('again').hidden = false; layout(); G.score = [0, 0]; G.first = G.server = VS.on && !VS.host ? 1 : 0; R.over = false; G.mode = 'play'; st.menu = false; G.hold = G.t + .4; show(''); if (G.control === 'motion') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} $('re').hidden = G.control !== 'motion'; wp.hidden = G.control !== 'touch'; $('tvw').hidden = !!(SEAT || G.tv); $('lvl').textContent = { easy: 'Easy', club: 'Club', pro: 'Pro' }[level] + { full: '', semi: ' · Semi assist', none: ' · No assist' }[assist]; newPoint(); }
+  function startMatch() { G.to = pts[0]; G.practice = !!G.want; $('again').hidden = false; layout(); G.score = [0, 0]; G.first = G.server = VS.on && !VS.host ? 1 : 0; R.over = false; G.mode = 'play'; st.menu = false; G.hold = G.t + .4; show(''); if (G.control === 'motion') try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {} $('re').hidden = G.control !== 'motion'; wp.hidden = G.control !== 'touch'; $('tvw').hidden = !!(SEAT || G.tv); $('lvl').textContent = { easy: 'Easy', club: 'Club', pro: 'Pro' }[level] + { full: '', semi: ' · Semi assist', none: ' · No assist' }[assist] + (G.practice ? '' : ' · First to ' + G.to); newPoint(); }
   function finish() { R.over = false; R.phase = 'idle'; G.mode = 'over'; const w = G.score[0] > G.score[1]; $('ot').textContent = w ? 'You win' : OPP() + (VS.on && !SEAT ? ' wins' : ' wins'); $('os').textContent = `${G.score[0]}–${G.score[1]}`; $('ob').textContent = `Longest rally so far: ${best} shots`; if (w) cheer(1); show('over'); }
   function menu() { if (SITE && room && G.guest) { G.guest = false; try { history.replaceState(null, '', location.pathname); } catch (e) {} } if (G.tvv) tvView(false); G.two = false; clearInterval(waitTimer); VS.stop(); if (G.friend && room) room.presence({ role: 'idle', with: null, g: null }).catch(() => {}); G.friend = false; G.asPad = false; G.mode = 'menu'; st.menu = true; R.phase = 'idle'; R.over = false; B.show = false; show('menu'); pickLevel(level); }
   function pickLevel(l) { level = l; save(); for (const b of document.querySelectorAll('button[data-l]')) b.setAttribute('aria-pressed', b.dataset.l === l); $('ld').textContent = { easy: 'Slow balls, light spin.', club: 'Faster, with real spin.', pro: 'Full speed and heavy spin.' }[l]; pickAssist(assist); }
@@ -404,12 +411,12 @@
       const pw = clamp((len(B.v) - 2.5) / 15, .08, 1); tock(600 + 200 * pw, .15 + .35 * pw, .06, .45, B.p.x * .6); incoming(B.w); drawScoreSoon();
     } else if (e.k === 'pt' && num(e.s, 2)) { const who = e.w ? 0 : 1; R.done = true; scored(who, who === 1 && R.last === 0 && R.reason ? R.reason : TOLD[e.y] || '', e.s.map(x => x | 0).reverse(), e.sv ? 0 : 1, R.hits); }
     else if (e.k === 'let') { R.done = true; R.phase = 'dead'; R.wait = 1.1; say('Let', 'Serve again'); }
-    else if (e.k === 'again') { if (performance.now() - VS.began > 2000) VS.round(); }
+    else if (e.k === 'again') { if (performance.now() - VS.began > 2000) VS.round(okPts([e.to, 0]) ? e.to : 0); }
     else if (e.k === 'pz') { if (G.mode === 'play') { G.mode = 'pause'; show('paused'); } }
     else if (e.k === 'rs') { if (G.mode === 'pause') { G.mode = 'play'; G.hold = G.t + .3; show(''); } }
   };
   VS.names = ['You', 'Rival'];
-  VS.round = () => { VS.began = performance.now(); G.want = false; startMatch(); };
+  VS.round = to => { if (to) { pts = [to, pts[1]]; drawPts(); } VS.began = performance.now(); G.want = false; startMatch(); };
   VS.start = (host, mid, ts, put) => { Object.assign(VS, { on: true, host, mid, ts, put, seen: 0, n: 0, ev: [], r: null, L: .05, lastC: 0, lastAt: performance.now(), heard: performance.now() }); People.shirtName(VS.names[1].toUpperCase()); VS.round(); };
   VS.stop = () => { if (!VS.on) return; VS.on = false; People.shirtName('KAI'); S.names = null; };
   // finding each other: everyone waiting is listed in the room; the two who pick one another start
@@ -417,18 +424,18 @@
   const NOTIN = 'This phone isn’t allowed to connect yet. If the game isn’t yours, its owner has to add your Claude email from the Share menu. The public link opens the game but can’t connect two players. Then sign in and reload.';
   let waitTimer = 0;
   async function vsWait() {
-    clearInterval(waitTimer); G.mode = 'wait'; st.menu = true; show('fwait'); $('fws').hidden = !SITE || !!G.guest; const tell = t => { if (G.mode === 'wait') $('fw').textContent = t; }; tell('Connecting…');
+    clearInterval(waitTimer); G.mode = 'wait'; st.menu = true; show('fwait'); $('fws').hidden = !SITE || !!G.guest || !!G.onTV; const tell = t => { if (G.mode === 'wait') $('fw').textContent = t; }; tell('Connecting…');
     const late = setTimeout(() => { if (!room) tell(NOTIN); }, 9000); await roomReady; clearTimeout(late); if (G.mode !== 'wait') return; if (!room) { tell(NOTIN); return; }
-    const want = Date.now(), began = performance.now(); let mate = null, dead = false; const put = o => room.presence(o).catch(() => {}); put({ role: 'vs', want, with: null, lv: level, g: null, two: null });
+    const want = Date.now(), began = performance.now(); let mate = null, dead = false; const put = o => room.presence(o).catch(() => {}); put({ role: 'vs', pts, want, with: null, lv: level, g: null, two: null });
     // looked at on every change and twice a second, so a missed update can't leave both sides waiting
     const look = () => {
       if (G.mode !== 'wait' || VS.on || dead) return; const mine = myPeer(), up = room.connected ? room.connected() : true;
       if (!mine || !up) { tell(performance.now() - began > 9000 ? (SITE ? 'Still connecting. Ask the other player to keep the game open on their screen, and check your internet.' : NOTIN) : 'Connecting…'); return; }
       const others = room.peers().filter(p => !p.sameTab && p.kind !== 'agent'), list = others.filter(p => p.presence && p.presence.role === 'vs' && typeof p.presence.want === 'number');
-      tell(list.length ? 'Found them. Starting…' : SITE ? (others.some(p => p.presence && p.presence.role !== 'screen') ? 'They’ve opened the link. Waiting for them to tap Join.' : 'Send the link. The match starts by itself when they join.') : others.length ? 'Connected. The other player has the game open but hasn’t tapped “Two players” yet.' : 'Connected. Nobody else is here yet. If they are also waiting, their phone hasn’t been let in: add their Claude email from the Share menu.');
+      tell(list.length ? 'Found them. Starting…' : SITE ? (G.onTV ? (others.some(p => p.presence && p.presence.role !== 'screen') ? 'The other phone is here. Waiting for them to tap Two players and pick how they swing.' : others.length ? 'Connected to the TV. Now scan the same code with the second phone and tap Two players.' : 'Connected, but the TV isn’t answering. Is its page still open? If it was reloaded, scan the new code.') : others.some(p => p.presence && p.presence.role !== 'screen') ? 'They’ve opened the link. Waiting for them to tap Join.' : 'Send the link. The match starts by itself when they join.') : others.length ? 'Connected. The other player has the game open but hasn’t tapped “Two players” yet.' : 'Connected. Nobody else is here yet. If they are also waiting, their phone hasn’t been let in: add their Claude email from the Share menu.');
       const p = list.filter(p => !p.presence.with || p.presence.with === mine).sort((a, b) => (b.presence.with === mine) - (a.presence.with === mine) || a.presence.want - b.presence.want || (a.peer < b.peer ? -1 : 1))[0];
       if ((p && p.peer) !== (mate || undefined)) { mate = p ? p.peer : null; put({ with: mate }); }
-      if (p && p.presence.with === mine) { const ts = l => (LV[l] || LV.easy).ts; clearInterval(waitTimer); VS.start(mine < p.peer, [mine, p.peer].sort().join() + ':' + Math.max(want, p.presence.want) + Math.min(want, p.presence.want), Math.min(LV[level].ts, ts(p.presence.lv)), g => put({ g })); }
+      if (p && p.presence.with === mine) { const ts = l => (LV[l] || LV.easy).ts; clearInterval(waitTimer); { const q = p.presence.pts; if (okPts(q) && (q[1] > pts[1] || (q[1] === pts[1] && p.peer < mine))) pts = q.slice(); drawPts(); } VS.start(mine < p.peer, [mine, p.peer].sort().join() + ':' + Math.max(want, p.presence.want) + Math.min(want, p.presence.want), Math.min(LV[level].ts, ts(p.presence.lv)), g => put({ g })); }
     };
     if (unsub) unsub(); unsub = room.onPeers(ch => {
       if (!VS.on) return look(); const p = ch.peers.find(p => p.peer === mate); if (p && p.presence) VS.got(p.presence.g);
@@ -472,11 +479,12 @@
     $(box + 's').onclick = async () => { try { if (navigator.share) { await navigator.share({ title: 'Loop Drive', text, url: u }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(u); $(box + 's').textContent = 'Link copied'; } catch (e) { $(box + 's').textContent = 'Press and hold the link'; } };
   }
   /* what another screen needs to draw this match: sent only while one is watching */
-  let castT = 0, says = 0; const lastSay = ['', ''];
+  let castOn = false, castT = 0, says = 0; const lastSay = ['', ''];
   const other = (s, f, hnd, hq, hf, ball) => { const pad = flip(hnd), h = flip(s.pad); return { st: { pad, padQ: HALF.clone().multiply(hq), body: pad.x - .04 - .36 * hf, ball: { p: flip(ball.p), v: flip(ball.v), w: flip(ball.w), show: ball.show }, menu: false, ts: s.ts, shake: 0, kick: 0, hitP: V(), hitK: 0, near: false, hold: s.fhold, fhold: s.hold }, foe: { hand: h, q: HALF.clone().multiply(s.padQ), x: clamp(h.x - .03 + .47 * f, -1.5, 1.6), z: Math.min(-1.78, h.z - .46), f } }; };
   const qa = q => [q.x, q.y, q.z, q.w].map(r3);
   function cast() {
     if (!SITE || !room || (VS.on && !VS.host)) return; const now = performance.now(); if (now - castT < 22) return; if (!room.peers().some(p => p.presence && p.presence.role === 'screen')) return; castT = now;
+    if (!/^(play|pause|over|calib2|turn)$/.test(G.mode) || (G.mode === 'over' && $('again').hidden)) { if (castOn) { castOn = false; room.presence({ s: null }); } return; } castOn = true;   // until a match is on, the big screen keeps showing the code
     const c = G.mode === 'over' ? $('ot').textContent + '  ' + $('os').textContent : G.mode === 'pause' ? 'Paused' : G.mode === 'play' ? G.cueT : 'Get ready';
     room.presence({ s: { p: arr(st.pad), q: qa(st.padQ), f: G.control === 'touch' ? r3(me.f) : 0, b: r3(st.body), h: arr(foe.hand), hq: qa(fq), hf: r3(foe.f), x: r3(foe.x), z: r3(foe.z), bp: arr(B.p), bv: arr(B.v), bw: arr(B.w).map(Math.round), on: B.show && !st.menu ? 1 : 0, sc: G.score, sv: G.server, ph: R.phase, nm: S.names && !S.two ? S.names : ['You', OPP()], vs: VS.on ? 1 : 0, c, m: [says, lastSay[0], lastSay[1], G.won || 0], i: $('inc').textContent, ts: st.ts, bn: G.bn || 0 } });
   }
@@ -498,8 +506,8 @@
   let vs_ = null, vAt = 0, vMsg = 0, vBn = 0;
   function viewTick(dt) {
     const v = G.view, src = room.peers().map(p => !p.sameTab && p.presence && p.presence.role !== 'screen' && p.presence.s).filter(Boolean).sort((a, b) => b.vs - a.vs)[0], now = performance.now(); T0 += dt;
-    { const n = room.peers().filter(p => !p.sameTab && p.presence && p.presence.role !== 'screen').length; if (n !== v.n) { v.n = n; if (!$('swq').hidden) $('sws').textContent = n ? (n === 1 ? '1 phone connected' : n + ' phones connected') : ''; } }
-    if (!src && $('swatch').hidden && !room.peers().some(p => !p.sameTab)) { show('swatch'); v.drawn = 0; }
+    { if (!$('swq').hidden && !$('swatch').hidden) { const L = room.peers().filter(p => !p.sameTab && p.presence && p.presence.role !== 'screen'), w = L.filter(p => p.presence.role === 'vs').length, t = !L.length ? (room.connected() ? 'Waiting for a phone to scan' : 'Connecting…') : L.length === 1 ? (w ? 'Phone 1 is ready. Scan with the second phone' : '1 phone connected. Choose on the phone') : w > 1 ? 'Starting…' : w ? 'Phone 1 is ready. On the other phone, tap Two players' : L.length + ' phones connected. Tap Two players on both'; if ($('sws').textContent !== t) $('sws').textContent = t; } }
+    v.off = src ? 0 : (v.off || 0) + dt; if ($('swatch').hidden && v.off > (room.peers().some(p => !p.sameTab) ? 1.2 : .2)) { show('swatch'); v.drawn = 0; vs_ = null; }
     if (!src || !num(src.p, 3) || !num(src.q, 4) || !num(src.h, 3) || !num(src.hq, 4) || !num(src.bp, 3) || !num(src.bv, 3) || !num(src.bw, 3)) { st.menu = true; S.poseFoe(new TH.Vector3(foe.hand.x, foe.hand.y, foe.hand.z), fq, foe.x, foe.z, foe.f, V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0); return; }
     if (src !== vs_) { vs_ = src; vAt = now; } const age = Math.min(.12, (now - vAt) / 1000), k = 1 - Math.exp(-dt * 30), n = Array.isArray(src.nm) ? src.nm.map(x => String(x).slice(0, 12)) : v.nm;
     if (!!src.vs !== v.vs || n.join() !== v.nm.join() || $('hud').hidden) { v.vs = !!src.vs; v.nm = n; show(''); $('pause').hidden = $('re').hidden = $('tvw').hidden = wp.hidden = true; layout(); }
@@ -518,7 +526,7 @@
     $('scb').onclick = menu; const pick = two => { $('onk').hidden = two;  G.friend = two; G.want = false; $('ont').hidden = $('onh').hidden = true; $('onc').hidden = false; }; $('on1').onclick = () => pick(false); $('on2').onclick = () => pick(true);
     $('onm').onclick = () => startMotion($('onm')); $('onf').onclick = startTouch; $('tvu').textContent = (location.host + location.pathname).replace(/index\.html$/, '').replace(/\/$/, ''); 
   }
-  $('friend').onclick = () => { if (!SITE) { show('fr'); return; } needRoom(); $('inv').hidden = false; invite('in', 'play', 'Play table tennis with me'); room.presence({ role: 'host' }); show('fr'); }; $('frm').onclick = () => { G.friend = true; G.want = false; startMotion($('frm')); }; $('frt').onclick = () => { G.friend = true; startTouch(); }; $('frb').onclick = $('fwb').onclick = () => { if (room) room.presence({ role: 'idle', with: null, g: null }).catch(() => {}); menu(); };
+  $('friend').onclick = () => { if (!SITE) { show('fr'); return; } needRoom(); $('inv').hidden = false; invite('in', 'play', 'Play table tennis with me'); room.presence({ role: 'host' }); show('fr'); }; $('frm').onclick = () => { G.friend = true; G.want = false; startMotion($('frm')); }; $('frt').onclick = () => { G.friend = true; startTouch(); }; $('frb').onclick = () => { if (room) room.presence({ role: 'idle', with: null, g: null }).catch(() => {}); menu(); }; $('fwb').onclick = () => { if (G.onTV) $('om').onclick(); else $('frb').onclick(); };
   $('fws').onclick = () => $('ins').onclick();
   $('tvtwo').onclick = beSplit; $('swb').onclick = () => location.reload();
   let lastRaw = null;
@@ -529,7 +537,7 @@
   }
 
   $('go').onclick = () => { G.want = false; startMotion($('go')); }; $('touch').onclick = $('nt').onclick = () => { G.want = false; startTouch(); }; $('nb').onclick = menu; $('ctouch').onclick = () => { if (G.asPad) { menu(); return; } startTouch(); };
-  $('again').onclick = () => { if (!SEAT) audio(); if (VS.on) { if (G.mode === 'over') { VS.send({ k: 'again' }); VS.round(); } } else startMatch(); }; $('om').onclick = $('pm').onclick = menu;
+  $('again').onclick = () => { if (!SEAT) audio(); if (VS.on) { if (G.mode === 'over') { VS.send({ k: 'again', to: pts[0] }); VS.round(); } } else startMatch(); }; $('om').onclick = $('pm').onclick = () => { menu(); if (G.onTV && SITE && room) { room.presence({ role: 'solo', with: null, g: null, s: null }); $('ont').hidden = $('onh').hidden = false; $('onc').hidden = true; show('on'); } };
   $('pause').onclick = () => { if (G.mode === 'play') { G.mode = 'pause'; show('paused'); VS.send({ k: 'pz' }); } }; $('resume').onclick = () => { if (!SEAT) audio(); VS.send({ k: 'rs' }); G.mode = 'play'; G.hold = G.t + .3; show(''); };
   $('re').onclick = $('pr').onclick = () => { if (G.control === 'motion') { if (G.mode === 'play') VS.send({ k: 'pz' }); G.mode = 'calib2'; G.cal = 0; show('calib'); } }; 
   for (const b of document.querySelectorAll('button[data-l]')) b.onclick = () => pickLevel(b.dataset.l); for (const b of document.querySelectorAll('button[data-a]')) b.onclick = () => pickAssist(b.dataset.a);
@@ -562,8 +570,9 @@
   };
   function loop(t) { if (G.stop) return; requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; G.tick(dt);
     if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .0225 && !G.capped) { if (S.slower()) { slow = .016; frames = -10; } else if (frames > 200) { G.capped = true; if (slow > .0315 && slow < .0355) S.best(); } } } }
-  Object.assign(G, { layout, tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l, setAssist: a => assist = a, isBare: bare });
+  for (const i of document.querySelectorAll('.pts input')) i.addEventListener('input', () => setPts(+i.value)); drawPts(); setInterval(syncPts, 300);
+  Object.assign(G, { layout, setPts, pts: () => pts, net: () => room && room._road && room._road(), tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l, setAssist: a => assist = a, isBare: bare });
 
-  async function boot() { await People.load(); S.init(cv); pickTone(tone); $('load').remove(); if (SEAT) { drawScore(); seatUp(); requestAnimationFrame(loop); return; } const ask = new URLSearchParams(location.search), pc = ask.get('play'), sc = ask.get('screen'), ok = c => /^[a-z0-9]{4,12}$/.test(c || ''); drawScore(); menu(); layout(); requestAnimationFrame(loop); const on = ask.get('on'); if (SITE && ask.has('tv')) beScreen(''); else if (SITE && ok(on)) { enter(on); room.presence({ role: 'solo' }); G.onTV = true; show('on'); } else if (SITE && ok(sc)) beScreen(sc); else if (SITE && ok(pc)) { G.guest = true; enter(pc); room.presence({ role: 'guest' }); $('inv').hidden = true; $('frh').textContent = 'You’re invited'; $('fr').querySelector('p').textContent = 'Someone wants to play table tennis with you. Pick how you’ll swing and the match starts.'; show('fr'); } else if (SITE && isBig()) { show('bigs'); $('bgo').focus(); } }
+  async function boot() { await People.load(); S.init(cv); pickTone(tone); $('load').remove(); if (SEAT) { drawScore(); seatUp(); requestAnimationFrame(loop); return; } const ask = new URLSearchParams(location.search), pc = ask.get('play'), sc = ask.get('screen'), ok = c => /^[a-z0-9]{4,12}$/.test(c || ''); drawScore(); menu(); layout(); requestAnimationFrame(loop); const on = ask.get('on'); if (SITE && ask.has('tv')) beScreen(''); else if (SITE && ok(on)) { enter(on); room.presence({ role: 'solo' }); G.onTV = true; show('on'); } else if (SITE && ok(sc)) beScreen(sc); else if (SITE && ok(pc)) { G.guest = true; $('fr').querySelector('.pts').hidden = true; enter(pc); room.presence({ role: 'guest' }); $('inv').hidden = true; $('frh').textContent = 'You’re invited'; $('fr').querySelector('p').textContent = 'Someone wants to play table tennis with you. Pick how you’ll swing and the match starts.'; show('fr'); } else if (SITE && isBig()) { show('bigs'); $('bgo').focus(); } }
   try { const f = document.fonts ? Promise.race([document.fonts.load('800 60px "Saira Condensed"'), new Promise(r => setTimeout(r, 1500))]) : Promise.resolve(); f.catch(() => {}).then(() => { boot().catch(e => { $('oops').hidden = false; console.error(e); }); }); } catch (e) { boot(); }
 }

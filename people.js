@@ -5,7 +5,7 @@
   const tail = [], headP = [];
   C.load = async function () {
     const img = u => new Promise((ok, no) => new TH.TextureLoader().load(u, ok, undefined, no));
-    const [j, b, t, m] = await Promise.all([fetch('body.json?v=10').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=10'), img('skinb.jpg?v=10')]);
+    const [j, b, t, m] = await Promise.all([fetch('body.json?v=11').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=11'), img('skinb.jpg?v=11')]);
     info = j; bin = b; window.BODY_BIN = null; tex = t; bump = m; tex.colorSpace = TH.SRGBColorSpace; tex.anisotropy = 8;
     info.bones.forEach((b, i) => { ID[b.n] = i; headP[i] = v(...b.h); tail[i] = v(...b.t); });
     for (const k in info.mesh) {
