@@ -116,7 +116,9 @@
     if (G.control === 'motion') hand.off = { ...M.pos }; else if (G.control === 'remote') { const k = 1 - Math.exp(-dt * (S.stub ? 55 : 40)); hand.off = lerp(hand.off, NET.lin && NET.lead ? add(NET.pos, mul(NET.lin, Math.min(.06, NET.lead))) : NET.pos, k); }
     hand.log.push({ t: G.t, v: hand.v }); while (hand.log.length && G.t - hand.log[0].t > .17) hand.log.shift();
   }
-  const power = v => Math.max(0, -v.z) + .45 * Math.hypot(v.x, v.y);
+  // how much of a stroke this is. With full help on a phone, drifting sideways during a rally hardly counts as one
+  const calm = () => assist === 'full' && G.control !== 'touch' && R.phase === 'rally';
+  const power = v => Math.max(0, -v.z) + .45 * Math.hypot(calm() ? v.x * .3 : v.x, v.y);
   function bestSwing() { let b = hand.v, m = -1; for (const s of hand.log) { const p = power(s.v); if (p > m) { m = p; b = s.v; } } return b.z > 0 ? V(b.x, b.y, b.z * .15) : b; }
 
   /* ---------- rally ---------- */
@@ -146,11 +148,15 @@
     const t = .15 + WR.y * .42 + hand.v.y * .022, y = clamp(-WR.x * .5 - hand.v.x * .03, -.6, .6), a = touch ? null : new TH.Vector3(0, 0, -1).applyQuaternion(hand.nq), q = touch ? V(-Math.sin(y) * Math.cos(t), -Math.sin(t), -Math.cos(y) * Math.cos(t)) : V(a.x, a.y, a.z); if (q.z > 0) { q.x = -q.x; q.y = -q.y; q.z = -q.z; } return P.norm(q);
   }
   function myHit(serve, late) {
-    const L = LV[level], touch = G.control === 'touch', real = bare(), sw = real && !serve ? hand.v : bestSwing(), n0 = new TH.Vector3(0, 0, -1).applyQuaternion(touch ? hand.q : hand.nq); if (n0.z > 0) n0.negate();
-    const close = touch ? WR.y : clamp(-n0.y * 1.5, -1, 1), S1 = len(sw);
+    const L = LV[level], touch = G.control === 'touch', real = bare(), face = late ? late.face : (touch ? hand.q : hand.nq).clone(), n0 = new TH.Vector3(0, 0, -1).applyQuaternion(face); if (n0.z > 0) n0.negate();
+    let sw = real && !serve ? hand.v : bestSwing();
+    // the ball keeps the blade it met: a late swing adds drive and brush, and only a little aim. Sideways needs a real swing behind it
+    if (late) { const f = Math.max(0, -hand.v.z), k = touch ? .8 : .2; sw = V(clamp(hand.v.x, -k * f, k * f), touch ? hand.v.y : clamp(hand.v.y, -.9 * f, .9 * f), hand.v.z); }
+    else if (!serve && !touch && assist === 'full') { const m = .8 * Math.max(0, -sw.z) + 1; sw = V(m * Math.tanh(sw.x / m), sw.y, sw.z); }
+    const close = late ? late.close : touch ? WR.y : clamp(-n0.y * 1.5, -1, 1), S1 = len(sw);
     n0.x *= touch ? .9 : .6; n0.y *= .3; n0.z = Math.min(n0.z, -.5); n0.normalize(); const n = V(n0.x, n0.y, n0.z);
     // wrist and brush turn into spin; the faster the swing the more of it
-    const turn = touch ? WR.x : 0, wrist = V(-close * (close > 0 ? 110 + 20 * S1 : 170 + 22 * S1), -turn * (60 + 20 * S1) + (touch ? Math.sign(F.bend) * Math.max(0, Math.abs(F.bend) - .18) * (60 + 26 * S1) : 0), 0);
+    const turn = late ? late.turn : touch ? WR.x : 0, wrist = V(-close * (close > 0 ? 110 + 20 * S1 : 170 + 22 * S1), -turn * (60 + 20 * S1) + (touch ? Math.sign(F.bend) * Math.max(0, Math.abs(F.bend) - .18) * (60 + 26 * S1) : 0), 0);
     let v, w, why = ''; const strict = assist === 'full' ? L.strict : Math.max(L.strict, real ? 1 : .75);
     if (serve) {
       const c = P.contact(V(0, -2.4, 0), V(), n, sw, .82, 1.1, .35); w = add(c.w, mul(wrist, .8)); if (len(w) > 400) w = mul(w, 400 / len(w));
@@ -160,7 +166,7 @@
       const r = P.rebound(B, trueN(touch), sw, me.off); v = r.v; w = r.w; why = r.why;
     } else { const o = { strict, roll: assist === 'full' ? L.roll : 0, their: R.their || 0, close, wrist, off: clamp((me.off / L.reach - .4) / .6, 0, 1), side: R.theirS || 0 }; let r = P.strike(late || B, n, sw, -1, o); why = r.why;
       if (late && !why) r = P.strike({ p: B.p, v: late.v, w: late.w }, n, sw, -1, { ...o, strict: 0 }); v = r.v; w = r.w; if (assist === 'semi') { const x = trueN(touch); const t = P.rebound(late || B, x, sw, clamp(me.off / L.reach, 0, 1)); v = lerp(v, t.v, .22); w = lerp(w, t.w, .22); if (!why) why = t.why; } }     // a late swing is judged from where the ball really was
-    if (late) { B.v = v; B.w = w; R.pred = null; R.fresh = true; R.bounces = 0; me.late = null; } else { me.late = serve || real ? null : { p: { ...B.p }, v: { ...B.v }, w: { ...B.w }, t: G.t, pw: power(sw) }; launched(0, v, w); me.cool = .3; }
+    if (late) { B.v = v; B.w = w; R.pred = null; R.fresh = true; R.bounces = 0; me.late = null; } else { me.late = serve || real ? null : { p: { ...B.p }, v: { ...B.v }, w: { ...B.w }, t: G.t, fw: Math.max(0, -sw.z) + (touch ? .45 * Math.abs(sw.y) : 0), lf: 0, face, close, turn }; launched(0, v, w); me.cool = .3; }
     VS.send({ k: 'hit', p: arr(B.p), v: arr(v), w: arr(w), s: serve ? 1 : 0, l: late ? 1 : 0 });
     R.reason = why; hand.log.length = 0; const pw = clamp((len(v) - 2.5) / 15, .08, 1);
     tock(620 + 240 * pw, .55 * pw + .15, .07, .6, B.p.x); buzz(12 + 22 * pw | 0); NET.buzz++; st.shake = pw > .5 ? .035 * pw : 0; st.kick = pw * pw; if (pw > .62) { G.freeze = .045; cheer(.18); } readout(v, w, serve, S1); cue(''); st.hitP = { ...B.p }; st.hitK = pw; st.near = true; S.flash.t = 0;
@@ -302,8 +308,8 @@
       if (side < L.reach * (assist === 'semi' ? .45 : 1) && ((must && gap < .3 && gap > -.8) || (gap < .035 && gap > (assist === 'semi' ? -.3 : power(bestSwing()) > 1.5 ? -.8 : -.45) && !(rising && gap > -.32)) || (gap < reach && gap > 0 && pw > 1.8 && peak))) { R.serve = false; me.off = side; st.pad = V(B.p.x, B.p.y, B.p.z + .03); me.base = add(me.base, V((B.p.x - pad.x) * .8, (B.p.y - pad.y) * .8, G.control !== 'touch' ? 0 : B.p.z + .03 - pad.z)); myHit(false); drawScoreSoon(); }
     }
     // a swing that arrives a moment after the ball has touched the blade still counts
-    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = S.stub ? (assist === 'semi' ? .08 : .2) + (G.extra || 0) : assist === 'semi' ? (G.onTV ? .13 : .07) : G.mir || G.onTV ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
-      if (G.t - me.late.t > win) me.late = null; else if (pw > 2.4 && pw > me.late.pw * 1.5 && pw < me.lastP) myHit(false, me.late); }
+    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const up = v => G.control === 'touch' ? .45 * Math.abs(v.y) : 0, fw = -hand.v.z + up(hand.v), lf = me.late.lf, win = S.stub ? (assist === 'semi' ? .08 : .2) + (G.extra || 0) : assist === 'semi' ? (G.onTV ? .13 : .07) : G.mir || G.onTV ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
+      if (G.t - me.late.t > win) me.late = null; else { me.late.lf = fw; if (fw > 2.2 && fw > me.late.fw * 1.5 && fw > Math.abs(hand.v.x) * (G.control === 'touch' ? .4 : 1) && fw < lf) myHit(false, me.late); } }      // only a forward swing: moving the phone aside after the hit does nothing
     me.lastP = power(hand.v);
   }
   function drawScoreSoon() { if (R.hits > 3) S.drawBoard(G.score[0], G.score[1], 'Rally ' + R.hits); }
