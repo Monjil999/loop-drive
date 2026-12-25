@@ -297,7 +297,7 @@
       if (side < L.reach * (assist === 'semi' ? .45 : 1) && ((must && gap < .3 && gap > -.8) || (gap < .035 && gap > (assist === 'semi' ? -.3 : power(bestSwing()) > 1.5 ? -.8 : -.45) && !(rising && gap > -.32)) || (gap < reach && gap > 0 && pw > 1.8 && peak))) { R.serve = false; me.off = side; st.pad = V(B.p.x, B.p.y, B.p.z + .03); me.base = add(me.base, V((B.p.x - pad.x) * .8, (B.p.y - pad.y) * .8, G.control !== 'touch' ? 0 : B.p.z + .03 - pad.z)); myHit(false); drawScoreSoon(); }
     }
     // a swing that arrives a moment after the ball has touched the blade still counts
-    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = assist === 'semi' ? .07 : G.mir || G.onTV ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
+    if (me.late && R.phase === 'rally' && R.last === 0 && R.bounces === 0) { const pw = power(hand.v), win = assist === 'semi' ? (G.onTV ? .13 : .07) : G.mir || G.onTV ? .26 : G.control === 'remote' ? .2 : .12;   // mirrored video runs late, so late swings are normal
       if (G.t - me.late.t > win) me.late = null; else if (pw > 2.4 && pw > me.late.pw * 1.5 && pw < me.lastP) myHit(false, me.late); }
     me.lastP = power(hand.v);
   }
@@ -479,19 +479,19 @@
     $(box + 's').onclick = async () => { try { if (navigator.share) { await navigator.share({ title: 'Loop Drive', text, url: u }); return; } } catch (e) { if (e && e.name === 'AbortError') return; } try { await navigator.clipboard.writeText(u); $(box + 's').textContent = 'Link copied'; } catch (e) { $(box + 's').textContent = 'Press and hold the link'; } };
   }
   /* what another screen needs to draw this match: sent only while one is watching */
-  let castOn = false, castT = 0, says = 0; const lastSay = ['', ''];
+  let pingN = 0, pingT = 0, castOn = false, castT = 0, says = 0; const lastSay = ['', ''];
   const other = (s, f, hnd, hq, hf, ball) => { const pad = flip(hnd), h = flip(s.pad); return { st: { pad, padQ: HALF.clone().multiply(hq), body: pad.x - .04 - .36 * hf, ball: { p: flip(ball.p), v: flip(ball.v), w: flip(ball.w), show: ball.show }, menu: false, ts: s.ts, shake: 0, kick: 0, hitP: V(), hitK: 0, near: false, hold: s.fhold, fhold: s.hold }, foe: { hand: h, q: HALF.clone().multiply(s.padQ), x: clamp(h.x - .03 + .47 * f, -1.5, 1.6), z: Math.min(-1.78, h.z - .46), f } }; };
   const qa = q => [q.x, q.y, q.z, q.w].map(r3);
   function cast() {
-    if (!SITE || !room || (VS.on && !VS.host)) return; const now = performance.now(); if (now - castT < 22) return; if (!room.peers().some(p => p.presence && p.presence.role === 'screen')) return; castT = now;
+    if (!SITE || !room || (VS.on && !VS.host)) return; const now = performance.now(); if (now - castT < 15) return; const tv = room.peers().find(p => p.presence && p.presence.role === 'screen'); if (!tv) return; castT = now; if (tv.presence.pg !== pingN) { pingN = tv.presence.pg; pingT = now; }
     if (!/^(play|pause|over|calib2|turn)$/.test(G.mode) || (G.mode === 'over' && $('again').hidden)) { if (castOn) { castOn = false; room.presence({ s: null }); } return; } castOn = true;   // until a match is on, the big screen keeps showing the code
     const c = G.mode === 'over' ? $('ot').textContent + '  ' + $('os').textContent : G.mode === 'pause' ? 'Paused' : G.mode === 'play' ? G.cueT : 'Get ready';
-    room.presence({ s: { p: arr(st.pad), q: qa(st.padQ), f: G.control === 'touch' ? r3(me.f) : 0, b: r3(st.body), h: arr(foe.hand), hq: qa(fq), hf: r3(foe.f), x: r3(foe.x), z: r3(foe.z), bp: arr(B.p), bv: arr(B.v), bw: arr(B.w).map(Math.round), on: B.show && !st.menu ? 1 : 0, sc: G.score, sv: G.server, ph: R.phase, nm: S.names && !S.two ? S.names : ['You', OPP()], vs: VS.on ? 1 : 0, c, m: [says, lastSay[0], lastSay[1], G.won || 0], i: $('inc').textContent, ts: st.ts, bn: G.bn || 0 } });
+    room.presence({ s: { t: Math.round(now), pe: pingN || 0, ph: Math.round(now - pingT), ls: R.last, p: arr(st.pad), q: qa(st.padQ), f: G.control === 'touch' ? r3(me.f) : 0, b: r3(st.body), h: arr(foe.hand), hq: qa(fq), hf: r3(foe.f), x: r3(foe.x), z: r3(foe.z), bp: arr(B.p), bv: arr(B.v), bw: arr(B.w).map(Math.round), on: B.show && !st.menu ? 1 : 0, sc: G.score, sv: G.server, ph: R.phase, nm: S.names && !S.two ? S.names : ['You', OPP()], vs: VS.on ? 1 : 0, c, m: [says, lastSay[0], lastSay[1], G.won || 0], i: $('inc').textContent, ts: st.ts, bn: G.bn || 0 } });
   }
   /* this page as the big screen */
   function beScreen(code) {
     if (!code) { needRoom(); code = G.code; const u = url('on'), c = qrcode(0, 'M'); c.addData(u); c.make(); $('swq').innerHTML = c.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); $('swq').hidden = false; $('swu').textContent = u.replace(/^https?:\/\//, ''); $('swh').textContent = 'Scan to play'; $('swp').textContent = 'One player: scan with your phone. Two players: scan with both.'; }
-    enter(code); G.view = { nm: ['You', 'Kai'], vs: false }; document.body.classList.add('screen'); G.mode = 'view'; show('swatch'); G.two = true; layout(); room.presence({ role: 'screen' }); fsButton(); awake(); addEventListener('pointerdown', () => audio(), { once: true });
+    enter(code); G.view = { nm: ['You', 'Kai'], vs: false }; document.body.classList.add('screen'); G.mode = 'view'; show('swatch'); G.two = true; S.big(true); layout(); room.presence({ role: 'screen' }); fsButton(); awake(); addEventListener('pointerdown', () => audio(), { once: true });
   }
   // A laptop, tablet or TV that opens the plain link is asked straight away whether it is the big screen
   const isBig = () => /Tizen|Web0S|WebOS|SMART-?TV|SmartTV|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android TV|CrKey|NetCast|VIDAA|Roku/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) >= 700;
@@ -503,16 +503,34 @@
     for (const n of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(n, () => { fsButton(); setTimeout(layout, 60); }); addEventListener('keydown', e => { if (G.view && /^f$/i.test(e.key) && canFs() && !inFs()) goFs(); });
     let still = 0; addEventListener('pointermove', () => { document.body.classList.remove('idle'); clearTimeout(still); still = setTimeout(() => document.body.classList.add('idle'), 2500); }); document.addEventListener('visibilitychange', () => { if (!document.hidden && G.view) awake(); });
   }
+  if (SITE) { let l = 'wire'; try { l = localStorage.ld_link || l; } catch (e) {} const link = a => { G.tvDelay = a === 'air' ? .13 : .04; try { localStorage.ld_link = a; } catch (e) {} for (const b of document.querySelectorAll('button[data-k]')) b.setAttribute('aria-pressed', b.dataset.k === a); }; for (const b of document.querySelectorAll('button[data-k]')) b.onclick = () => link(b.dataset.k); link(l); }
   let vs_ = null, vAt = 0, vMsg = 0, vBn = 0;
+    // ahead in time by t seconds; it waits at a paddle rather than guess whether the ball was hit
+  function fly(b, t, src) { const lim = b.v.z > 0 ? (src.ls === 1 ? src.p[2] + .06 : 9) : (src.ls === 0 ? src.h[2] - .06 : -9); let n = Math.max(1, Math.ceil(t * 240)); const h = t / n; for (; n > 0; n--) { if (b.v.z > 0 ? b.p.z > lim && b.p.z < lim + .5 : b.p.z < lim && b.p.z > lim - .5) return; P.step(b, h); } }
+  function track(v, key, p, q, t, fresh, lead, dt, cur, curQ) {
+    const o = v[key] || (v[key] = { p, v: V(), t, at: 0 }); if (fresh) { const d = (t - o.t) / 1000; if (d > .004 && d < .25) { const u = mul(add(p, o.p, -1), 1 / d); o.v = P.len(u) > 14 ? V() : lerp(o.v, u, .55); } else if (d >= .25 || d < 0) o.v = V(); o.p = p; o.t = t; o.at = 0; } else o.at += dt;
+    const go = Math.min(.075, lead + (key === 'far' ? o.at : 0)), k = 1 - Math.exp(-dt * 48); curQ.slerp(new TH.Quaternion(...q).normalize(), k); return lerp(cur, add(o.p, mul(o.v, go)), k);
+  }
+  function netLine(v, now, dt) { v.ft = (v.ft || .016) * .95 + dt * .05; if (now - (v.nl || 0) < 700) return; v.nl = now; const r = room._road ? room._road() : {}, ms = Math.round((v.T.ow + v.T.d / 1000) * 1000), t = `${Math.round(1 / v.ft)} fps · ${r.far ? 'relay' : 'direct'} ${ms} ms` + (r.far ? ' · For less delay, put both phones on this Wi‑Fi' : ''); if ($('net').textContent !== t) $('net').textContent = t; }
   function viewTick(dt) {
     const v = G.view, src = room.peers().map(p => !p.sameTab && p.presence && p.presence.role !== 'screen' && p.presence.s).filter(Boolean).sort((a, b) => b.vs - a.vs)[0], now = performance.now(); T0 += dt;
     { if (!$('swq').hidden && !$('swatch').hidden) { const L = room.peers().filter(p => !p.sameTab && p.presence && p.presence.role !== 'screen'), w = L.filter(p => p.presence.role === 'vs').length, t = !L.length ? (room.connected() ? 'Waiting for a phone to scan' : 'Connecting…') : L.length === 1 ? (w ? 'Phone 1 is ready. Scan with the second phone' : '1 phone connected. Choose on the phone') : w > 1 ? 'Starting…' : w ? 'Phone 1 is ready. On the other phone, tap Two players' : L.length + ' phones connected. Tap Two players on both'; if ($('sws').textContent !== t) $('sws').textContent = t; } }
     v.off = src ? 0 : (v.off || 0) + dt; if ($('swatch').hidden && v.off > (room.peers().some(p => !p.sameTab) ? 1.2 : .2)) { show('swatch'); v.drawn = 0; vs_ = null; }
     if (!src || !num(src.p, 3) || !num(src.q, 4) || !num(src.h, 3) || !num(src.hq, 4) || !num(src.bp, 3) || !num(src.bv, 3) || !num(src.bw, 3)) { st.menu = true; S.poseFoe(new TH.Vector3(foe.hand.x, foe.hand.y, foe.hand.z), fq, foe.x, foe.z, foe.f, V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0); return; }
-    if (src !== vs_) { vs_ = src; vAt = now; } const age = Math.min(.12, (now - vAt) / 1000), k = 1 - Math.exp(-dt * 30), n = Array.isArray(src.nm) ? src.nm.map(x => String(x).slice(0, 12)) : v.nm;
+    // How old is this news? The quickest message so far shows the clock difference, the ping shows the trip, and what's left is hold-up on the way.
+    if (now - (v.pt || 0) > 300) { v.pt = now; room.presence({ pg: Math.round(now) }); }
+    const T = v.T || (v.T = { off: 1e15, ow: .02, d: 0, f: 0 }), fresh = src !== vs_; if (fresh) { vs_ = src; if (typeof src.t === 'number') { const o = now - src.t; if (Math.abs(o - T.off) > 3000) T.off = o; T.off = Math.min(T.off + .05, o); T.d += (o - T.off - T.d) * .1; if (src.pe && src.pe !== v.pe) { v.pe = src.pe; const w = clamp((now - src.pe - (+src.ph || 0) - 14) / 2000, .002, .3); T.rt = Math.min((T.rt || 1) + .002, w); T.ow += (T.rt - T.ow) * .3; } } }
+    const lead = clamp((now - (+src.t || now) - T.off) / 1000, 0, .15) + T.ow + G.tvDelay, n = Array.isArray(src.nm) ? src.nm.map(x => String(x).slice(0, 12)) : v.nm;
     if (!!src.vs !== v.vs || n.join() !== v.nm.join() || $('hud').hidden) { v.vs = !!src.vs; v.nm = n; show(''); $('pause').hidden = $('re').hidden = $('tvw').hidden = wp.hidden = true; layout(); }
-    st.menu = !src.on; st.pad = lerp(st.pad, V(...src.p), k); st.padQ.slerp(new TH.Quaternion(...src.q).normalize(), k); st.body = +src.b || 0; st.ts = 1; foe.hand = lerp(foe.hand, V(...src.h), k); fq.slerp(new TH.Quaternion(...src.hq).normalize(), k); foe.f = +src.hf || 0; foe.x = +src.x || 0; foe.z = +src.z || -2.1;
-    B.show = !!src.on; B.v = V(...src.bv); B.w = V(...src.bw); const ph = src.ph === 'serve', aim = ph ? V(...src.bp) : add(V(...src.bp), B.v, age * (+src.ts || 1)); if (!ph && aim.y < .02) aim.y = .02; B.p = P.len(add(aim, B.p, -1)) > .5 ? aim : lerp(B.p, aim, 1 - Math.exp(-dt * 45));
+    // paddles: each straight from its own phone, carried forward along its movement
+    const near = track(v, 'near', V(...src.p), src.q, +src.t, fresh, lead, dt, st.pad, st.padQ); st.menu = !src.on; st.pad = near; st.body += ((+src.b || 0) - st.body) * (1 - Math.exp(-dt * 14)); st.ts = 1; const gst = src.vs && room.peers().find(p => !p.sameTab && p.presence && p.presence.role === 'vs' && !p.presence.s && p.presence.g), gg = gst && gst.presence.g;
+    if (gg && num(gg.h, 3) && num(gg.q, 4)) { const nw = gg !== v.gg; v.gg = gg; const hq = HALF.clone().multiply(new TH.Quaternion(...gg.q).normalize()); foe.hand = track(v, 'far', flip(vec(gg.h)), [hq.x, hq.y, hq.z, hq.w], +gg.c, nw, T.ow + G.tvDelay, dt, foe.hand, fq); } else foe.hand = track(v, 'far', V(...src.h), src.hq, +src.t, fresh, lead, dt, foe.hand, fq);
+    { const k = 1 - Math.exp(-dt * 18); foe.f += ((+src.hf || 0) - foe.f) * k; foe.x += ((+src.x || 0) - foe.x) * k; foe.z += ((+src.z || -2.1) - foe.z) * k; }
+    // ball: this screen runs the real physics itself, so it moves on every frame and is drawn where it is now, not where it was
+    B.show = !!src.on; const held = src.ph === 'serve', ts = clamp(+src.ts || 1, .3, 1); if (fresh || !v.b) {
+      const b = { p: V(...src.bp), v: V(...src.bv), w: V(...src.bw) }; if (!held) fly(b, Math.min(lead, .2) * ts, src); if (v.b) { if (!v.held) fly(v.b, dt * ts, src); const e = add(add(v.b.p, v.er || V()), b.p, -1); v.er = held !== v.held || P.len(e) > .9 ? V() : e; } v.b = b; v.held = held;
+    } else if (!held) fly(v.b, dt * ts, src); v.er = mul(v.er || V(), Math.exp(-dt * 16)); B.p = add(v.b.p, v.er); B.v = v.b.v; B.w = v.b.w; if (B.p.y < .02) B.p.y = .02;
+    netLine(v, now, dt);
     if (num(src.sc, 2) && (src.sc.join() !== G.score.join() || src.sv !== G.server || !v.drawn)) { G.score = src.sc.slice(); G.server = src.sv ? 1 : 0; v.drawn = 1; $('s0').textContent = G.score[0]; $('s1').textContent = G.score[1]; $('p0').classList.toggle('srv', !G.server); $('p1').classList.toggle('srv', !!G.server); S.drawBoard(G.score[0], G.score[1], ''); }
     if (Array.isArray(src.m) && src.m[0] !== vMsg) { vMsg = src.m[0]; const t = String(src.m[1]).slice(0, 40); $('ma').textContent = v.vs && /point$/.test(t) ? `Player ${src.m[3] ? 2 : 1}’s point` : t; $('mb').textContent = String(src.m[2]).slice(0, 80); const m = $('msg'); m.classList.remove('go'); void m.offsetWidth; m.classList.add('go'); cheer(.4); }
     if (src.bn !== vBn) { vBn = src.bn; tock(900, .25, .05, .25, B.p.x); }
@@ -557,7 +575,7 @@
   G.tick = function (dt, draw = true) {
     if (G.mode === 'pad') { padTick(dt); return; } if (G.tv) tvSay();
     if (G.mode === 'split') return; if (G.view) { viewTick(dt); return; } if (G.mode === 'turn') wideTick(dt); flipGuard(dt); sensorGuard(); cast(); if (VS.on) { VS.flush(); if (!SEAT && performance.now() - VS.heard > 7000) VS.gone('Lost touch with the other player.'); }
-    T0 += dt; const L = LV[level]; if (G.freeze > 0) { G.freeze -= dt; if (!draw || S.two) return; S.frame(st, 0, T0); return; }
+    T0 += dt; const L = LV[level], blind = G.onTV && /^(play|pause|over|calib2)$/.test(G.mode); if (blind !== !!G.blind) { G.blind = blind; document.body.classList.toggle('blind', blind); } if (G.freeze > 0) { G.freeze -= dt; if (!draw || S.two || blind) return; S.frame(st, 0, T0); return; }
     if (G.mode === 'play') { let k = dt * (VS.on ? VS.ts : L.ts); while (k > 1e-6 && G.mode === 'play') { const h = Math.min(k, 1 / 120); sim(h); k -= h; } drift(dt); if (G.shotT && G.t - G.shotT > 1.8) { G.shotT = 0; $('shot').classList.remove('on'); } }
     else { if (G.mode === 'calib') calibTick(dt); else if (G.mode === 'calib2') calibTick(dt); if (G.mode !== 'pause' && G.mode !== 'turn' && G.mode !== 'calib2' && G.mode !== 'play') { foe.base = lerp(foe.base, foeReady, .05); foeMove(dt); } }
     wk.style.transform = `translate(${WR.x * 30}px,${-WR.y * 30}px)`;
@@ -565,11 +583,14 @@
     st.hold = B.show && !st.menu && G.server === 0 && (R.phase === 'serve' || (R.phase === 'toss' && B.v.y > 2.3)); st.fhold = B.show && !st.menu && G.server === 1 && (R.phase === 'serve' || ((R.phase === 'fserve' || R.phase === 'ftoss') && B.v.y > 2.2));
     // the rival's hit lands where they really struck it; the picture glides there instead of jumping
     if (G.off) { G.off = mul(G.off, Math.exp(-dt * 15)); if (len(G.off) < .004) G.off = null; } st.ball = G.off ? { ...B, p: add(B.p, G.off) } : B;
+    if (blind) { S.look(st, dt, T0); return; }      // everyone is watching the TV: spend the phone on sensing and sending
     if (S.two && VS.on && !st.menu) { const me_ = { st, foe: { hand: foe.hand, q: fq, x: foe.x, z: foe.z, f: foe.f } }, them = other(st, G.control === 'touch' ? me.f : 0, foe.hand, fq, foe.f, st.ball); halves(); if (VS.host) S.pair(me_, them, dt, T0, 0); else S.pair(them, me_, dt, T0, 1); return; }
     const h = foe.hand; S.foeBall = st.fhold ? B.p : null; S.poseFoe(new TH.Vector3(h.x, h.y, h.z), fq, foe.x, foe.z, foe.f, B.show ? B.p : V(.2, 1.4, 1), dt, T0); S.frame(st, dt, T0);
   };
-  function loop(t) { if (G.stop) return; requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000 || .016); last = t; G.tick(dt);
-    if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .0225 && !G.capped) { if (S.slower()) { slow = .016; frames = -10; } else if (frames > 200) { G.capped = true; if (slow > .0315 && slow < .0355) S.best(); } } } }
+  function loop(t) { if (G.stop) return; requestAnimationFrame(loop); const raw = (t - last) / 1000 || .016, dt = Math.min(.05, raw); last = t; pace(raw, dt); G.tick(dt); }
+  // changing the picture size wipes it, so that happens before a frame is drawn, never after
+  function pace(raw, dt) {
+    if (S.isBig) { const real = Math.min(.1, raw); G.fa = (G.fa || .016) * .93 + real * .07; if (++frames > 45 && G.fa > .0195 && !document.hidden) { frames = 0; if (S.lighter()) G.fa = .016; } } else if (++frames > 40) { slow = slow * .97 + dt * .03; if (slow > .0225 && !G.capped) { if (S.slower()) { slow = .016; frames = -10; } else if (frames > 200) { G.capped = true; if (slow > .0315 && slow < .0355) S.best(); } } } }
   for (const i of document.querySelectorAll('.pts input')) i.addEventListener('input', () => setPts(+i.value)); drawPts(); setInterval(syncPts, 300);
   Object.assign(G, { layout, setPts, pts: () => pts, net: () => room && room._road && room._road(), tvView, enter, VS, SP, NET, F, WR, R, hand, foe, me, M, sim, startMatch, onOri, onAcc, calibrate, toss, LV, setLevel: l => level = l, setAssist: a => assist = a, isBare: bare });
 

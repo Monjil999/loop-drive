@@ -38,7 +38,7 @@
   L.size = function (w, h) {
     if (!L.ok) return; for (const k of ['rt', 'half', 'bl']) if (L[k]) { if (L[k].depthTexture) L[k].depthTexture.dispose(); L[k].dispose(); } (L.mip || []).forEach(m => m.dispose());
     const o = { type: TH.HalfFloatType, minFilter: TH.LinearFilter, magFilter: TH.LinearFilter, depthBuffer: false, generateMipmaps: false };
-    L.w = w; L.h = h; L.rt = new TH.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: 4, depthTexture: new TH.DepthTexture(w, h, TH.UnsignedIntType) });
+    L.w = w; L.h = h; L.rt = new TH.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: L.samples || 4, depthTexture: new TH.DepthTexture(w, h, TH.UnsignedIntType) });
     const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1); L.half = new TH.WebGLRenderTarget(hw, hh, o); L.bl = new TH.WebGLRenderTarget(hw, hh, o); L.mip = []; for (let i = 2; i < 6; i++) L.mip.push(new TH.WebGLRenderTarget(Math.max(2, w >> i), Math.max(2, h >> i), o));
   };
   const run = (m, to) => { L.quad.material = m; L.r.setRenderTarget(to); L.r.render(L.sc, L.cam); };

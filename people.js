@@ -5,7 +5,7 @@
   const tail = [], headP = [];
   C.load = async function () {
     const img = u => new Promise((ok, no) => new TH.TextureLoader().load(u, ok, undefined, no));
-    const [j, b, t, m] = await Promise.all([fetch('body.json?v=11').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=11'), img('skinb.jpg?v=11')]);
+    const [j, b, t, m] = await Promise.all([fetch('body.json?v=12').then(r => r.json()), Uint8Array.from(atob(window.BODY_BIN), c => c.charCodeAt(0)).buffer, img('skin.jpg?v=12'), img('skinb.jpg?v=12')]);
     info = j; bin = b; window.BODY_BIN = null; tex = t; bump = m; tex.colorSpace = TH.SRGBColorSpace; tex.anisotropy = 8;
     info.bones.forEach((b, i) => { ID[b.n] = i; headP[i] = v(...b.h); tail[i] = v(...b.t); });
     for (const k in info.mesh) {
@@ -102,7 +102,7 @@
     const N = 9, out = []; for (let k = 0; k < N; k++) { const h = (k + 1) / N, m = new TH.MeshStandardMaterial({ color: new TH.Color(0x130d09).lerp(new TH.Color(0x2e2017), h * h * .8), roughness: .9, envMapIntensity: .2, side: TH.DoubleSide });
       m.onBeforeCompile = s => { s.vertexShader = 'varying vec3 vH;\n' + s.vertexShader.replace('#include <begin_vertex>', `vH = position; vec3 comb = normalize(vec3(position.x * 2.2, .35, .9)); vec3 transformed = position + objectNormal * ${(h * .0062 - .0012).toFixed(5)} + comb * ${(h * h * .0040).toFixed(5)};`);
         s.fragmentShader = 'varying vec3 vH; float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n' + s.fragmentShader.replace('#include <map_fragment>', `{ vec3 q = vH * vec3(620., 520., 260.), c = floor(q), f = fract(q) - .5; float l = hs(c), cl = .65 + .35 * sin(vH.x * 210. + sin(vH.z * 90.) * 2.) * sin(vH.z * 130.); if (l * cl < ${(h * .72).toFixed(3)} || dot(f, f) > ${(.30 * (1 - h * .75)).toFixed(3)}) discard; diffuseColor.rgb *= .6 + .8 * hs(c + 7.); }`); };
-      m.customProgramCacheKey = () => 'fuzz' + k; out.push([geo.hair, m, false]); } return out;
+      m.customProgramCacheKey = () => 'fuzz' + k; m.fuzz = k; out.push([geo.hair, m, false]); } return out;
   }
   C.leftArm = function (i) { const skin = C.skin(C.TONES[i]), sl = cloth({ color: 0x142c58 }); const flip = m => { m.shadowSide = TH.DoubleSide; return m; }, r = new Rig([[geo.arm, flip(skin)], [geo.sleeve, sl]]); r.skin = skin; C.relax(r, '.R', .25); return r; };
   C.opponent = function (tone) {

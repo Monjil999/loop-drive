@@ -31,7 +31,7 @@
     // hall lighting: a big soft bank straight above, a cooler one from behind Kai, very little from the camera's side
     sc.add(new TH.HemisphereLight(0xdfe9ff, 0x7a3a34, .62));
     const key = new TH.SpotLight(0xfff3e0, 215, 17, .60, .7, 2); key.position.set(-1.9, 7.2, .4); key.target.position.set(.1, .4, -.5);
-    key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 4; key.shadow.camera.far = 9; key.shadow.bias = -.0005; key.shadow.normalBias = .012;
+    S.key = key; key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.camera.near = 4; key.shadow.camera.far = 9; key.shadow.bias = -.0005; key.shadow.normalBias = .012;
     sc.add(key, key.target);
     const rim = new TH.DirectionalLight(0xb4cfff, 1.7); rim.position.set(3.2, 5, -6.5); sc.add(rim); const rim2 = new TH.DirectionalLight(0xffe2c2, .7); rim2.position.set(-5, 4, -4); sc.add(rim2);
     const fill = new TH.DirectionalLight(0xf2f5ff, .62); fill.position.set(1.4, 3.4, 5); sc.add(fill);
@@ -116,7 +116,7 @@
   }
   const mc = new TH.PerspectiveCamera(), mp = new TH.Plane(), v4 = new TH.Vector4(), q4 = new TH.Vector4();
   function reflect(c) {
-    if (!S.mir || Lens.level < 1) { if (S.mirU) S.mirU.kMir.value = 0; return; } S.mirU.kMir.value = 1; c.updateMatrixWorld();
+    if (!S.mir || Lens.level < 1 || (S.isBig && (S.two || S.k < .6))) { if (S.mirU) S.mirU.kMir.value = 0; return; } S.mirU.kMir.value = 1; c.updateMatrixWorld();
     // the same camera seen from under the table top
     const p = c.position, d = v3(0, 0, -1).applyQuaternion(c.quaternion), u = v3(0, 1, 0).applyQuaternion(c.quaternion), y = T.y; mc.position.set(p.x, 2 * y - p.y, p.z); mc.up.set(u.x, -u.y, u.z); mc.lookAt(p.x + d.x, 2 * y - p.y - d.y, p.z + d.z); mc.updateMatrixWorld(); mc.projectionMatrix.copy(c.projectionMatrix);
     S.mirU.mMir.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
@@ -274,7 +274,7 @@
   // one set of moving parts per point of view
   const newView = () => ({ cam: v3(0, 1.42, -.1), hist: [], F: null, sw: [] }), VW = [newView(), newView()]; let cur = VW[0], camP = cur.cam;
   const lens = () => { const c = S.camera; S.wide = c.aspect > 1.1; S.fov = S.wide ? (c.aspect > 1.9 ? 53 : 57) : P.clamp(2 * Math.atan(.49 / c.aspect) * 57.3, 46, 82); S.menuF = null; c.fov = S.fov; c.updateProjectionMatrix(); };
-  S.resize = function () { const w = S.W(), h = S.H(); S.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, S.pr || 2)); S.renderer.setSize(w, h, false); { const q = S.renderer.getPixelRatio(); Lens.size(Math.floor(w * q), Math.floor(h * q)); } S.camera.aspect = (S.two ? w / 2 : w) / h; lens(); S.renderer.setViewport(0, 0, w, h); S.renderer.setScissorTest(false); };
+  S.resize = function () { const w = S.W(), h = S.H(); S.renderer.setPixelRatio(S.isBig ? Math.min(devicePixelRatio || 1, Math.sqrt(1.7e6 * S.k / (w * h))) : Math.min(devicePixelRatio || 1, S.pr || 2)); S.renderer.setSize(w, h, false); { const q = S.renderer.getPixelRatio(); Lens.size(Math.floor(w * q), Math.floor(h * q)); } S.camera.aspect = (S.two ? w / 2 : w) / h; lens(); S.renderer.setViewport(0, 0, w, h); S.renderer.setScissorTest(false); };
   // Two points of view side by side. a and b: { st, foe: { hand, q, x, z, f } }, each seen from its own end
   S.pair = function (a, b, dt, time, own) {
     const w = S.W(), h = S.H(), r = S.renderer, half = Math.floor(w / 2) - 2, q = r.getPixelRatio(); let keep = null;
@@ -287,13 +287,21 @@
   const focus = c => { const d = Math.hypot(S.foe.x - c.position.x, S.foe.z - c.position.z); return [d + .7, d + 6.5]; };
   S.draw = () => { const r = S.renderer, c = S.camera; reflect(c); if (!Lens.on()) { r.toneMapping = TH.ACESFilmicToneMapping; r.setRenderTarget(null); r.render(S.scene, c); return; } r.toneMapping = TH.NoToneMapping; Lens.shoot(rt => { r.setRenderTarget(rt); r.render(S.scene, c); }, c, { focus: focus(c), time: S.time || 0 }); };
   // a phone that can't keep up gives up the costly extras first, then sharpness
+  // The TV: smooth comes first. A fixed pixel budget however sharp the screen is, no focus blur, lighter shadows and hair,
+  // and the budget shrinks within a second if the computer still can't hold 60 a second.
+  S.k = 1; S.big = on => { if (S.isBig === on) return; S.isBig = on; Lens.samples = on ? 2 : 4; Lens.level = Math.min(Lens.level, on ? 1 : 2); const m = S.key.shadow; m.mapSize.setScalar(on ? 1024 : 2048); if (m.map) { m.map.dispose(); m.map = null; } S.scene.traverse(o => { if (o.material && o.material.fuzz !== undefined) o.visible = !on || o.material.fuzz % 3 === 2; }); S.resize(); };
+  S.lighter = () => { if (S.k > .3) { S.k *= .74; S.resize(); return true; } if (Lens.level > 0) { Lens.level = 0; return true; } return false; };
   S.best = () => { Lens.level = Lens.ok ? 2 : 0; S.pr = 2; S.resize(); };
   S.slower = () => { if (Lens.level > 1) { Lens.level = 1; return true; } if ((S.pr || 2) > 1.4) { S.pr = Math.max(1.35, (S.pr || 2) - .35); S.resize(); return true; } if (Lens.level > 0) { Lens.level = 0; return true; } if (S.pr > 1.05) { S.pr = 1; S.resize(); return true; } return false; };
   S.use = i => { cur.F = S.foe; cur = VW[i]; camP = cur.cam; S.hist = cur.hist; if (!cur.F) { const F = S.foe; cur.F = { ...F, look: F.look.clone(), feet: F.feet.map(f => ({ ...f })) }; } S.foe = cur.F; };
-  S.frame = function (st, dt, time, second, paint) {
-    S.time = time;
+  // where you look from. Also used alone by a phone that is only the paddle
+  S.look = function (st, dt, time) {
     const k = 1 - Math.exp(-dt * 5); camP.lerp(st.menu ? v3(Math.sin(time * .16) * .5 - .1, 1.42, -.1) : v3(st.body * .42 + .02, 1.70 + .06 * (st.pad.y - 1), 2.7 - P.clamp(1.7 - st.pad.z, 0, .8) * .55), S.snap ? 1 : k * (st.menu ? .5 : 1));
     const c = S.camera, sh = st.shake || 0; { const n = (a, b) => Math.sin(time * a) * .6 + Math.sin(time * a * 2.3 + b) * .4; c.position.set(camP.x + n(41, 1) * sh * .6 + n(.7, 2) * .006, camP.y + n(47, 3) * sh * .6 + n(.9, 4) * .005, camP.z); } if (st.menu) c.lookAt(S.foe.x + .02, .86, -2.1); else c.lookAt(camP.x * .45 + P.clamp(st.ball.p.x, -1, 1) * .05, S.wide ? .55 : .62, S.wide ? -.1 : -.45); const kick = (st.kick || 0) * 2.2; if (Math.abs((S.kf || 0) - kick) > .01 || S.menuF !== st.menu) { S.kf = kick; S.menuF = st.menu; c.fov = (st.menu ? Math.min(S.fov, 48) : S.fov) - kick; c.updateProjectionMatrix(); }
+    c.updateMatrixWorld();
+  };
+  S.frame = function (st, dt, time, second, paint) {
+    S.time = time; S.look(st, dt, time); const c = S.camera;
     S.me.g.visible = S.arm.group.visible = S.upper.visible = !st.menu; if (!st.menu) S.poseMe(st); S.poseLeft(st, dt);
     const b = st.ball; S.ball.visible = b.show; S.ball.position.set(b.p.x, b.p.y, b.p.z); const w = P.len(b.w) * Math.min(1, st.ts); if (w > .1) S.ball.quaternion.premultiply(new TH.Quaternion().setFromAxisAngle(v3(b.w.x, b.w.y, b.w.z).normalize(), w * dt * .35));
     const on = Math.abs(b.p.x) < T.hw && Math.abs(b.p.z) < T.hl && b.p.y > T.y, gy = on ? T.y : 0, hgt = b.p.y - gy; S.blob.visible = b.show; S.blob.position.set(b.p.x, gy + .0025, b.p.z); S.blob.scale.setScalar(.055 + hgt * .09); S.blob.material.opacity = P.clamp(.85 - hgt * .8, .15, .85);

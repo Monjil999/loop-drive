@@ -81,6 +81,6 @@ window.LDNET = { join(code) {
   const bye = () => { const s = str({ t: 'b', id }); wide(s); for (const r of relays) r.pub(s); }; addEventListener('pagehide', bye);
   claim();
   return { peers, connected: ready, onPeers(f) { subs.add(f); setTimeout(() => subs.has(f) && f({ peers: peers(), joined: peers(), updated: [], left: [] }), 0); return () => subs.delete(f); },
-    presence(p) { count++; mine = { ...mine, ...p }; for (const k in mine) if (mine[k] === null) delete mine[k]; dirty.d = { ...(dirty.d || {}), ...p }; dirty.r = { ...(dirty.r || {}), ...p }; if (!timer) timer = setTimeout(flush, Math.max(0, 16 - (now() - last))); if (!rT) rT = setTimeout(flushR, Math.max(0, 45 - (now() - rLast))); return Promise.resolve(); },
+    presence(p) { count++; mine = { ...mine, ...p }; for (const k in mine) if (mine[k] === null) delete mine[k]; dirty.d = { ...(dirty.d || {}), ...p }; dirty.r = { ...(dirty.r || {}), ...p }; if (!timer) timer = setTimeout(flush, Math.max(0, 16 - (now() - last))); if (!rT) rT = setTimeout(flushR, Math.max(0, 30 - (now() - rLast))); return Promise.resolve(); },
     _role: () => role || (up ? 'guest' : '-'), _road: () => ({ role: role || (up ? 'guest' : '-'), direct: [...direct].length, relays: relays.map(r => r.on), others: P.size, far: far() }) };
 } };
