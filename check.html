@@ -1,7 +1,7 @@
 <!DOCTYPE html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Loop Drive connection check</title>
 <style>body{font:20px/1.45 -apple-system,system-ui,sans-serif;background:#08142c;color:#fff;margin:0;padding:24px;max-width:640px}b{color:#ffd84d}</style>
 <h1>Connection check</h1><p>Open this same page on both devices.</p><p id="a">Starting…</p><p id="b"></p><p id="c"></p>
-<script src="peerjs.min.js?v=13"></script><script src="net.js?v=13"></script><script>
+<script src="peerjs.min.js?v=14"></script><script src="net.js?v=14"></script><script>
 const code=(new URLSearchParams(location.search).get('c')||'check1').replace(/[^a-z0-9]/g,'').slice(0,12),room=LDNET.join(code),$=i=>document.getElementById(i);let rtt=[];
 setInterval(()=>{const now=Date.now(),o=room.peers().filter(p=>!p.sameTab);room.presence({ping:now,echo:o[0]&&o[0].presence.ping||0,at:now});},300);
 room.onPeers(ch=>{for(const p of ch.updated)if(p.presence.echo&&p.presence.echo!==window.le){window.le=p.presence.echo;rtt.push(Date.now()-p.presence.echo);if(rtt.length>30)rtt.shift()}});

@@ -93,9 +93,11 @@
   addEventListener('keydown', e => { if (e.key === ' ' && G.mode === 'play') { e.preventDefault(); toss(); } });
 
   function readHand(dt) {
-    if (G.control === 'remote') { const k = 1 - Math.exp(-dt * (S.stub ? 95 : 40)); let nq = NET.q;
-      if (NET.w && NET.lead) {     // carried forward by the trip time, along the way the phone is turning
-        const age = Math.min(.075, NET.lead + (performance.now() - NET.t) / 1000), l = len(NET.w); if (l > .05 && performance.now() - NET.t < 200) nq = new TH.Quaternion().setFromAxisAngle(new TH.Vector3(NET.w.x / l, NET.w.y / l, NET.w.z / l), l * age).multiply(NET.q); }
+    if (G.control === 'remote') { const k = 1 - Math.exp(-dt * (S.stub ? 55 : 40)); let nq = NET.q;
+      if (NET.w && NET.lead) {     // carried forward to this instant, along the way the phone was turning when it was read
+        const turn = (w, s) => { const l = len(w); return l > .05 ? new TH.Quaternion().setFromAxisAngle(new TH.Vector3(w.x / l, w.y / l, w.z / l), l * s) : new TH.Quaternion(); };
+        const age = NET.lead + (performance.now() - (NET.at || NET.t)) / 1000, c = .080, s = c * (1 - Math.exp(-age / c));      // the older the news, the less it is trusted
+        nq = turn(NET.w, s).multiply(NET.q); if (age < .12) hand.q.premultiply(turn(NET.w, dt * Math.exp(-age / c))); }
       hand.q.slerp(nq, k); hand.base.copy(NET.base); if (performance.now() - NET.t > 260) NET.v = V(); hand.v = lerp(hand.v, NET.v, k); if (NET.peak) { hand.log.push({ t: G.t, v: NET.peak }); if (power(NET.peak) > power(hand.v)) hand.v = NET.peak; NET.peak = null; } }
     else if (G.control !== 'touch') {
       const r = new TH.Vector3(0, .3, 0).applyQuaternion(hand.base).add(new TH.Vector3(0, 0, -.16)).applyQuaternion(hand.q), w = M.rot, c = P.cross(w, V(r.x, r.y, r.z));
@@ -111,7 +113,7 @@
     }
     const l = len(hand.v); if (l > 15) hand.v = mul(hand.v, 15 / l);
     hand.nq.slerp(hand.q, 1 - Math.exp(-dt * 20));
-    if (G.control === 'motion') hand.off = { ...M.pos }; else if (G.control === 'remote') { const k = 1 - Math.exp(-dt * (S.stub ? 95 : 40)); hand.off = lerp(hand.off, NET.lin && NET.lead ? add(NET.pos, mul(NET.lin, Math.min(.06, NET.lead))) : NET.pos, k); }
+    if (G.control === 'motion') hand.off = { ...M.pos }; else if (G.control === 'remote') { const k = 1 - Math.exp(-dt * (S.stub ? 55 : 40)); hand.off = lerp(hand.off, NET.lin && NET.lead ? add(NET.pos, mul(NET.lin, Math.min(.06, NET.lead))) : NET.pos, k); }
     hand.log.push({ t: G.t, v: hand.v }); while (hand.log.length && G.t - hand.log[0].t > .17) hand.log.shift();
   }
   const power = v => Math.max(0, -v.z) + .45 * Math.hypot(v.x, v.y);
@@ -381,10 +383,10 @@
   async function bePad() { await roomReady; if (!room) { $('tvs').textContent = 'This phone can’t connect. Open the game in Safari, signed in to claude.ai.'; return; } G.asPad = true; startMotion($('tvpad')); }
   // The phone as nothing but a paddle: every reading goes out the moment the sensor gives it
   const PO = { n: 0, pz: 0, tv: null, was: '', said: -1, sent: 0 };
-  function padSend() {
-    if (G.mode !== 'pad' || !room || !room.fast) return; const now = performance.now(); if (now - PO.sent < 7) return; PO.sent = now; const m = { n: ++PO.n, tap: tapN, pz: PO.pz };
+  function padSend(now_) {      // a fresh reading always goes straight out; the screen's own beat only fills gaps
+    if (G.mode !== 'pad' || !room || !room.fast) return; const now = performance.now(); if (now - PO.sent < (now_ ? 3 : G.control === 'touch' ? 7 : 24)) return; PO.sent = now; const m = { t: Math.round((G.control === 'touch' ? now : M.pt || now) * 10) / 10, n: ++PO.n, tap: tapN, pz: PO.pz };
     if (G.control === 'touch') m.f = { a: F.at ? [r3(F.at.u), r3(F.at.w)] : [0, 0], v: now - F.t > 34 ? [0, 0] : [r3(F.v.x), r3(F.v.y)], o: F.on ? 1 : 0, d: r3(F.dip), b: r3(F.bend), w: [r3(WR.tx), r3(WR.ty)] };
-    else { const q = hand.q, b = hand.base, v = hand.v; Object.assign(m, { q: [q.x, q.y, q.z, q.w].map(r3), b: [b.x, b.y, b.z, b.w].map(r3), v: [v.x, v.y, v.z].map(r3), o: [M.pos.x, M.pos.y, M.pos.z].map(r3), w: [M.rot.x, M.rot.y, M.rot.z].map(r3), l: [M.lin.x, M.lin.y, M.lin.z].map(r3), k: PK.k || [0, 0, 0], kn: PK.n }); }
+    else { const q = hand.q, b = hand.base, v = hand.v; Object.assign(m, { q: [q.x, q.y, q.z, q.w].map(x => Math.round(x * 1e4) / 1e4), b: [b.x, b.y, b.z, b.w].map(r3), v: [v.x, v.y, v.z].map(r3), o: [M.pos.x, M.pos.y, M.pos.z].map(r3), w: [M.rot.x, M.rot.y, M.rot.z].map(r3), l: [M.lin.x, M.lin.y, M.lin.z].map(r3), k: PK.k || [0, 0, 0], kn: PK.n }); }
     room.fast(m);
   }
   function sitePad() {
@@ -473,7 +475,8 @@
   const SEAT = parent !== window && /^#p[12]$/.test(location.hash) ? +location.hash[2] : 0;
   function padIn(p) {
     if (p.f && num(p.f.a, 2) && num(p.f.v, 2)) { G.control = 'touch'; F.at = { u: clamp(p.f.a[0], -3, 3), w: clamp(p.f.a[1], -3, 3) }; F.v = V(clamp(p.f.v[0], -20, 20), clamp(p.f.v[1], -20, 20), 0); F.on = !!p.f.o; if (!F.on && F.was) F.off = performance.now(); F.was = F.on; F.dip = clamp(+p.f.d || 0, 0, 1); F.bend = clamp(+p.f.b || 0, -1, 1); F.t = performance.now(); if (num(p.f.w, 2)) { WR.tx = clamp(p.f.w[0], -1, 1); WR.ty = clamp(p.f.w[1], -1, 1); } }
-    else if (num(p.q, 4)) G.control = 'remote'; if (num(p.w, 3)) NET.w = V(...p.w); if (num(p.l, 3)) NET.lin = V(...p.l);
+    else if (num(p.q, 4)) G.control = 'remote'; if (typeof p.t === 'number' && isFinite(p.t)) { const n = performance.now(), o = n - p.t; if (NET.off == null || Math.abs(o - NET.off) > 3000) NET.off = o; else if (p.t < NET.st) return; NET.off = Math.min(NET.off + .02, o); NET.st = p.t; NET.at = p.t + NET.off; } else NET.at = performance.now();
+    if (num(p.w, 3)) NET.w = V(...p.w); if (num(p.l, 3)) NET.lin = V(...p.l);
     if (NET.pz == null) NET.pz = p.pz || 0; else if ((p.pz || 0) !== NET.pz) { NET.pz = p.pz || 0; if (G.mode === 'play') $('pause').click(); }
     if (num(p.q, 4) && num(p.v, 3) && num(p.b, 4)) { NET.q.set(...p.q).normalize(); NET.base.set(...p.b).normalize(); NET.v = V(...p.v); if (num(p.o, 3)) NET.pos = V(clamp(p.o[0], -.6, .6), clamp(p.o[1], -.45, .5), clamp(p.o[2], -.6, .4)); NET.t = performance.now(); if (num(p.k, 3) && p.kn !== NET.kn) { NET.kn = p.kn; const k = V(...p.k); if (power(k) > 1) NET.peak = k; } }
     if (NET.tap == null) NET.tap = p.tap; else if (p.tap !== NET.tap) { NET.tap = p.tap; if (G.mode === 'pause') $('resume').click(); else if (G.mode === 'over') $('again').click(); else toss(); }
@@ -503,7 +506,7 @@
     setInterval(() => { const c = G.mode === 'over' ? 'Tap to play again' : G.mode === 'pause' ? 'Tap to resume' : $('cue').textContent, k = c + G.score + NET.buzz; if (k !== lk) { lk = k; parent.postMessage({ ld: 1, k: 'say', cue: c, s: G.score.slice(), b: NET.buzz }, '*'); } }, 120); parent.postMessage({ ld: 1, k: 'up' }, '*');
   }
   G.myId = () => myPeer(); G.tap = () => { tapN++; };
-  G.sendNow = () => { if (SITE) padSend(); };
+  G.sendNow = () => { if (SITE) padSend(true); };
   const begin = () => { if (G.friend && G.onTV) sitePad(); else if (G.friend) vsWait(); else startMatch(); };
   /* ---------- links: one code per room, made when it is first needed ---------- */
   const url = (k) => `${location.origin}${location.pathname.replace(/index\.html$/, '')}?${k}=${G.code}`;
