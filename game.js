@@ -536,7 +536,7 @@
   /* this page as the big screen */
   function beScreen(code) {
     if (!code) { needRoom(); code = G.code; const u = url('on'), c = qrcode(0, 'M'); c.addData(u); c.make(); $('swq').innerHTML = c.createSvgTag({ cellSize: 6, margin: 2, scalable: true }); $('swq').hidden = false; $('swu').textContent = u.replace(/^https?:\/\//, ''); $('swh').textContent = 'Scan to play'; $('swp').textContent = 'One player: scan with your phone. Two players: scan with both.'; }
-    enter(code); G.view = { nm: ['You', 'Kai'], vs: false }; document.body.classList.add('screen'); G.mode = 'view'; show('swatch'); G.two = true; S.big(true); layout(); room.presence({ role: 'screen' }); fsButton(); awake(); addEventListener('pointerdown', () => audio(), { once: true });
+    enter(code); G.view = { nm: ['You', 'Kai'], vs: false }; document.body.classList.remove('blind'); document.body.classList.add('screen'); G.mode = 'view'; show('swatch'); G.two = true; S.big(true); layout(); room.presence({ role: 'screen' }); fsButton(); awake(); addEventListener('pointerdown', () => audio(), { once: true });
   }
   // A laptop, tablet or TV that opens the plain link is asked straight away whether it is the big screen
   const isBig = () => /Tizen|Web0S|WebOS|SMART-?TV|SmartTV|HbbTV|BRAVIA|AFT[A-Z]|GoogleTV|Android TV|CrKey|NetCast|VIDAA|Roku/i.test(navigator.userAgent) || Math.min(screen.width, screen.height) >= 700;
@@ -649,7 +649,7 @@
   G.tick = function (dt, draw = true) {
     if (G.mode === 'pad') { padTick(dt); return; } if (G.tv) tvSay();
     if (G.mode === 'split') return; if (G.view) { viewTick(dt); return; } if (G.mode === 'turn') wideTick(dt); flipGuard(dt); sensorGuard(); cast(); if (VS.on) { VS.flush(); if (!SEAT && performance.now() - VS.heard > 7000) VS.gone('Lost touch with the other player.'); }
-    if (S.stub) G.freeze = 0; T0 += dt; const L = LV[level], blind = G.onTV && /^(play|pause|over|calib2)$/.test(G.mode); if (blind !== !!G.blind) { G.blind = blind; document.body.classList.toggle('blind', blind); } if (G.freeze > 0) { G.freeze -= dt; if (!draw || S.two || blind) return; S.frame(st, 0, T0); return; }
+    if (S.stub) G.freeze = 0; T0 += dt; const L = LV[level], blind = !!G.onTV && !G.view && /^(play|pause|over|calib2)$/.test(G.mode); if (blind !== !!G.blind) { G.blind = blind; document.body.classList.toggle('blind', blind); } if (G.freeze > 0) { G.freeze -= dt; if (!draw || S.two || blind) return; S.frame(st, 0, T0); return; }
     if (G.mode === 'play') { let k = dt * (VS.on ? VS.ts : L.ts); while (k > 1e-6 && G.mode === 'play') { const h = Math.min(k, 1 / 120); sim(h); k -= h; } drift(dt); if (G.shotT && G.t - G.shotT > 1.8) { G.shotT = 0; $('shot').classList.remove('on'); } }
     else { if (G.mode === 'calib') calibTick(dt); else if (G.mode === 'calib2') calibTick(dt); if (G.mode !== 'pause' && G.mode !== 'turn' && G.mode !== 'calib2' && G.mode !== 'play') { foe.base = lerp(foe.base, foeReady, .05); foeMove(dt); } }
     wk.style.transform = `translate(${WR.x * 30}px,${-WR.y * 30}px)`;
